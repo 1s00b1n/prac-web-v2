@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apocalipsis</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #e2e2e2; overflow: hidden; }
+    canvas { display: block; position: relative; z-index: 1; }
+    #orbits { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.28; } /* 궤도선 진하기 (0~1) */
+    #orbits * { vector-effect: non-scaling-stroke; }
+    #orbits .solid  { stroke: #111; stroke-width: 0.8; fill: none; }
+    #orbits .dotted { stroke: #111; stroke-width: 1.3; fill: none; stroke-linecap: round; stroke-dasharray: 0 4; }
+    #orbits .fine   { stroke: #111; stroke-width: 1.2;  fill: none; stroke-linecap: round; stroke-dasharray: 0 2.5; }
+    #orbits .dashed { stroke: #111; stroke-width: 0.8; fill: none; stroke-dasharray: 5 4; }
+    #orbits .body   { fill: #111; }
+    #orbits .hollow { fill: none; stroke: #111; stroke-width: 1.2; }
+    #orbits .star   { fill: #111; }
+    #orbits .ring   { stroke: #111; stroke-width: 1.1; fill: none; stroke-linejoin: round; }
+    #orbits .ghost  { stroke: #8c8c8c; stroke-width: 2.4; fill: none; stroke-linejoin: round; }
+    #orbits .ray    { stroke: #111; stroke-width: 0.9; }
+    #orbits .disc   { fill: #111; }
+    #orbits .scan   { stroke: #9a9a9a; stroke-width: 1.4; }
+    #orbits .letter { font: italic 11px Georgia, 'Times New Roman', serif; fill: #111; letter-spacing: 0.05em; }
+    #overlay {
+      position: fixed; z-index: 2; inset: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    #overlay .label { font-size: 11px; letter-spacing: 0.08em; fill: #111; }
+    #overlay .sub   { font-size: 9px;  letter-spacing: 0.08em; fill: #555; }
+    #overlay .line  { stroke: #111; stroke-width: 1; fill: none; }
+    #overlay .box   { stroke: #111; stroke-width: 1; fill: none; }
+    #overlay .tick  { stroke: #111; stroke-width: 1.5; fill: none; }
+    #overlay .dot   { fill: #111; }
+    #overlay { transition: opacity 0.35s ease; }
+    #overlay.hidden { opacity: 0; }
+
+    /* ── 로그인 / 회원가입 UI ── */
+    @font-face { font-family: 'Healzone'; src: url('fonts/healzone-by-thUg-inc.ttf') format('truetype'); font-display: block; }
+    /* 줄 상자 = 글자 잉크 높이(1em)가 되도록 맞춤 (이 폰트는 위쪽 여백이 커서 line-height로 보정) */
+    .brand { font-family: 'Healzone', serif; font-weight: normal; color: #111; line-height: 0.44; height: 1em; letter-spacing: 0; margin: 0; white-space: nowrap; }
+    #auth-buttons .brand { align-self: flex-end; text-align: right; margin-bottom: 14px; }
+    #auth-buttons .row { display: flex; gap: 8px; justify-content: flex-end; }
+    #auth-panel .brand { margin-bottom: 6px; display: block; text-decoration: none; cursor: pointer; } /* 누르면 타이틀 화면으로. 제목 ↔ 로그인 간격 = 6 + 폼 기본 간격 14 */
+    .ui { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; color: #111; }
+    .ui button { font: inherit; letter-spacing: inherit; cursor: pointer; }
+    #auth-buttons {
+      position: fixed; right: 5vw; bottom: 8vh; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; /* 화면 비율 기준 위치 */
+      transition: opacity 0.9s ease; /* 다시 나타날 때 속도 */
+    }
+    #auth-buttons button, #auth-panel .primary {
+      font-size: 11px; padding: 9px 18px; background: transparent; color: #111;
+      border: 1px solid #111; border-radius: 0; transition: background 0.2s, color 0.2s;
+    }
+    #auth-buttons button:hover, #auth-panel .primary:hover { background: #111; color: #e2e2e2; }
+    #auth-buttons.hidden { opacity: 0; pointer-events: none; transition-duration: 0.35s; /* 사라질 때 속도 */ }
+
+    #auth-panel {
+      position: fixed; left: 7vw; top: 50%; transform: translateY(-50%); z-index: 3;
+      width: min(300px, 80vw); display: flex; flex-direction: column; gap: 14px;
+      opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+    }
+    #auth-panel.show { opacity: 1; pointer-events: auto; }
+    #auth-panel h1 { font-size: 20px; font-weight: 400; margin: 0 0 10px; letter-spacing: 0.04em; }
+    #auth-panel label { font-size: 10px; color: #555; display: flex; flex-direction: column; gap: 6px; }
+    #auth-panel input {
+      font: 13px ui-monospace, "SF Mono", Menlo, monospace; padding: 9px 0; color: #111;
+      background: transparent; border: none; border-bottom: 1px solid #111; outline: none; border-radius: 0;
+    }
+    #auth-panel input:focus { border-bottom-width: 2px; padding-bottom: 8px; }
+    #auth-panel input::placeholder { color: #888; font-size: 11px; letter-spacing: 0.08em; opacity: 1; }
+    #auth-panel .primary { margin-top: 10px; align-self: stretch; background: #111; color: #e2e2e2; } /* 폼 폭에 맞춰 길게, 검은색 */
+    /* 호버: 글자 자간이 부드럽게 벌어짐 (버튼 모양은 그대로) */
+    #auth-panel .primary:hover { background: #111; color: #e2e2e2; }
+    #auth-panel .primary .txt { display: inline-block; letter-spacing: 0.08em; margin-right: -0.08em; transition: letter-spacing 0.5s cubic-bezier(0.2, 0.7, 0.3, 1), margin-right 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
+    #auth-panel .primary:hover .txt, #auth-panel .primary:focus-visible .txt { letter-spacing: 0.45em; margin-right: -0.45em; } /* 마지막 글자 뒤 여백을 상쇄해 가운데 유지 */
+    #auth-panel .switch { font-size: 10px; color: #555; margin-top: 2px; } /* 버튼 → 전환 링크 16px */
+    #auth-panel .switch button { font-size: 10px; color: #111; background: none; border: none; padding: 0 0 1px; margin-left: 6px; border-bottom: 1px solid #111; }
+    #auth-panel .switch button:hover { color: #555; border-bottom-color: #555; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <svg id="orbits">
+    <defs>
+      <!-- 로그인 화면: 폼 자리를 부드럽게 비워서 궤도가 폼 위로 지나가지 않게 함 -->
+      <filter id="hole-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
+      <mask id="form-hole" maskUnits="userSpaceOnUse">
+        <rect id="form-hole-bg" x="-5000" y="-5000" width="10000" height="10000" fill="#fff" />
+        <rect id="form-hole-rect" fill="#000" filter="url(#hole-blur)" />
+      </mask>
+    </defs>
+    <g id="orbit-mask-wrap"><g id="orbit-layer"></g></g>
+  </svg>
+  <svg id="overlay"></svg>
+
+  <div id="auth-buttons" class="ui">
+    <div class="brand">Apocalipsis</div>
+    <div class="row">
+      <button type="button" data-auth="login">로그인</button>
+      <button type="button" data-auth="signup">회원가입</button>
+    </div>
+  </div>
+
+  <form id="auth-panel" class="ui" autocomplete="on">
+    <a class="brand" href="./" role="button" aria-label="타이틀 화면으로">Apocalipsis</a>
+    <h1>로그인</h1>
+    <input type="text" name="username" placeholder="아이디" aria-label="아이디" autocomplete="username" autocapitalize="off" spellcheck="false" required />
+    <input type="password" name="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password" required />
+    <button type="submit" class="primary"><span class="txt">로그인</span></button>
+    <div class="switch"><span>계정이 없나요?</span><button type="button" data-to="signup">회원가입</button></div>
+  </form>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ── 조정용 값 ─────────────────────────────────────────
+    const BASE_ROT = { x: 0, y: THREE.MathUtils.degToRad(60), z: 0.3 };
+    const BASE_OFFSET = { x: -0.2, y: 0.08 };
+    const ZOOM = 0.42;
+
+    const MAX_TILT_X = THREE.MathUtils.degToRad(3); // 상하
+    const MAX_TILT_Y = THREE.MathUtils.degToRad(3); // 좌우
+    const EASE = 0.06;
+    const EASE_RETURN = 0.025;
+    // 궤도선이 마우스 반대 방향으로 밀리는 정도 (px, 0이면 고정)
+    const ORBIT_PARALLAX = 14;
+    // 궤도 전체 크기 배율 (1 = 처음 크기)
+    const ORBIT_SCALE = 1;
+
+    // 로그인/회원가입 화면에서의 모델 자세 (회전은 라디안, 위치는 모델 크기 대비)
+    const AUTH_POSE = { rot: [-0.7987, 0.0508, -0.0486], offset: [0.07, 0.05], zoom: 0.3 };
+    const TRANSITION_MS = 1900; // 자세가 바뀌는 시간
+    const ERASE_OVERLAP = 0.45; // 지우기가 이만큼(비율) 남았을 때 모델이 움직이기 시작
+    const DRAW_OVERLAP = 0.8;   // 이동이 이만큼 진행됐을 때 새 주석을 그리기 시작
+    const TRANSITION_DIVE = 0.2; // 전환 도중 카메라가 더 파고드는 정도 (클수록 중간에 더 크게 확대)
+
+    // 주석 대상: at = 가리킬 지점 (모델 크기 대비 3D 좌표, 창 크기와 무관)
+    //   radius = 바운딩박스로 묶을 범위 (모델 크기 대비)
+    //   label  = 인출선 끝 텍스트 위치 (가리킨 지점 기준 px 오프셋)
+    const ANNOTATIONS = [
+      { id: '01', title: 'HAND ASSEMBLY',    at: [0.1712, -0.0936, 0.2656], radius: 0.09, label: [330, -40] },
+      { id: '02', title: 'WRIST ACTUATOR',   at: [0.0631, 0.0949, -0.0722], radius: 0.06, label: [360, 40] },
+      { id: '03', title: 'FOREARM HOUSING',  at: [-0.1313, 0.0042, -0.0869], radius: 0.07, label: [90, -150] },
+      { id: '04', title: 'DIGIT ARRAY',      at: [0.1604, -0.1601, 0.3016], radius: 0.035, label: [380, 30] },
+    ];
+    // 로그인/회원가입 화면용 주석: local = 모델 자체 좌표 (모델 크기 대비)
+    const AUTH_ANNOTATIONS = [
+      { id: '05', title: 'SHOULDER COIL',  local: [0.0484, 0.0387, 0.0686], radius: 0.07, label: [-230, -20] },
+      { id: '06', title: 'TENSION RODS',   local: [0.1632, 0.0872, 0.1437], radius: 0.05, label: [-260, -150] },
+      { id: '07', title: 'ELBOW PIVOT',    local: [0.2864, 0.0330, 0.1798], radius: 0.04, label: [130, 110] },
+      { id: '08', title: 'FIN STACK',      local: [0.2444, 0.0783, 0.3118], radius: 0.06, label: [-300, -70] },
+    ];
+    // ─────────────────────────────────────────────────────
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    // 배경은 CSS가 그리고 WebGL은 투명 → 뒤쪽 궤도선이 모델 뒤로 보임
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.01, 1000);
+
+    const pivot = new THREE.Group();
+    const base = new THREE.Group();
+    pivot.add(base);
+    scene.add(pivot);
+
+    let fitDist = 1;
+    let modelSize = 1;
+
+    function updateCamera() {
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const fitFov = camera.aspect < 1 ? 2 * Math.atan(Math.tan(fov / 2) * camera.aspect) : fov;
+      fitDist = (modelSize / 2) / Math.sin(fitFov / 2);
+      camera.near = fitDist / 300;
+      camera.far = fitDist * 100;
+      camera.updateProjectionMatrix();
+      applyPose();
+    }
+
+    // ── 자세(포즈) ───────────────────────────────────────
+    const poseFrom = (rot, off, zoom) => ({
+      q: new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
+      off: new THREE.Vector2(...off), zoom,
+    });
+    const POSES = {
+      home: poseFrom([BASE_ROT.x, BASE_ROT.y, BASE_ROT.z], [BASE_OFFSET.x, BASE_OFFSET.y], ZOOM),
+      auth: poseFrom(AUTH_POSE.rot, AUTH_POSE.offset, AUTH_POSE.zoom),
+    };
+    const cur = { q: POSES.home.q.clone(), off: POSES.home.off.clone(), zoom: POSES.home.zoom };
+    function applyPose() {
+      base.quaternion.copy(cur.q);
+      pivot.position.set(cur.off.x * modelSize, cur.off.y * modelSize, 0);
+      camera.position.set(0, 0, fitDist * cur.zoom);
+      camera.lookAt(0, 0, 0);
+    }
+    let tween = null; // { from, to, t0, done }
+    // 시작과 끝이 느린 곡선 (quart). 감속을 더 길게 하려면 4 → 5, 짧게 하려면 3
+    const EASE_POWER = 4;
+    const easeInOut = (t) => t < 0.5 ? Math.pow(2, EASE_POWER - 1) * t ** EASE_POWER : 1 - Math.pow(-2 * t + 2, EASE_POWER) / 2;
+    // 전체 시간 중 [시작, 끝] 구간에서만 0→1로 움직이게 잘라 냄
+    const span = (k, a, b) => easeInOut(Math.min(1, Math.max(0, (k - a) / (b - a))));
+    function stepTween(now) {
+      if (!tween) return;
+      const k = Math.min(1, (now - tween.t0) / TRANSITION_MS);
+      // 회전·이동·확대가 조금씩 어긋나게 출발/도착 → 한 덩어리로 꺾이지 않고 흐르듯 움직임
+      const eRot = span(k, 0.00, 0.92);
+      const eOff = span(k, 0.06, 1.00);
+      const eZoom = span(k, 0.00, 1.00);
+      cur.q.slerpQuaternions(tween.from.q, tween.to.q, eRot);
+      cur.off.lerpVectors(tween.from.off, tween.to.off, eOff);
+      // 중간에 다가갔다가 목표 거리로 빠짐 (사인 곡선이라 들어가고 나오는 속도가 부드러움)
+      const dive = Math.sin(Math.PI * eZoom) ** 2;
+      cur.zoom = tween.from.zoom + (tween.to.zoom - tween.from.zoom) * eZoom - TRANSITION_DIVE * dive;
+      applyPose();
+      if (tween.mid && k >= DRAW_OVERLAP) { const mid = tween.mid; tween.mid = null; mid(); }
+      if (k >= 1) { const done = tween.done; tween = null; done && done(); }
+    }
+
+    // ── 주석 오버레이 ─────────────────────────────────────
+    const svg = document.getElementById('overlay');
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, cls, parent = svg) => {
+      const e = document.createElementNS(NS, tag);
+      if (cls) e.setAttribute('class', cls);
+      parent.appendChild(e);
+      return e;
+    };
+    const marks = []; // { anchor: Vector3(pivot 로컬), corners: Vector3[8], dom }
+    let modelRef = null;
+
+    function clearAnnotations() {
+      for (const m of marks) m.dom.g.remove();
+      marks.length = 0;
+    }
+
+    // 기본 화면의 주석 좌표(pivot 기준)를 모델 자체 좌표로 바꿔 둠 → 어떤 자세에서도 같은 부위를 가리킴
+    function toModelLocal(list) {
+      scene.updateMatrixWorld(true);
+      for (const a of list) {
+        if (a.local || !a.at) continue;
+        const w = pivot.localToWorld(new THREE.Vector3(...a.at).multiplyScalar(modelSize));
+        a.local = modelRef.worldToLocal(w).divideScalar(modelSize).toArray();
+      }
+    }
+
+    function buildAnnotations(model, list = ANNOTATIONS) {
+      clearAnnotations();
+      scene.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      const meshes = [];
+      model.traverse((o) => o.isMesh && meshes.push(o));
+
+      // 모델의 모든 정점을 pivot 로컬 좌표로 한 번만 모아 둠
+      const toLocal = new THREE.Matrix4().copy(pivot.matrixWorld).invert();
+      const verts = [];
+      const v = new THREE.Vector3();
+      for (const m of meshes) {
+        const pos = m.geometry.attributes.position;
+        const mat = new THREE.Matrix4().multiplyMatrices(toLocal, m.matrixWorld);
+        const step = Math.max(1, Math.floor(pos.count / 60000)); // 너무 많으면 샘플링
+        for (let i = 0; i < pos.count; i += step) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mat);
+          verts.push(v.x, v.y, v.z);
+        }
+      }
+
+      for (const a of list) {
+        const anchor = pivot.worldToLocal(model.localToWorld(new THREE.Vector3(...a.local).multiplyScalar(modelSize)));
+        // 화면 밖에 있는 부위는 건너뜀
+        const [sx, sy] = toScreen(anchor);
+        if (sx < 0 || sy < 0 || sx > window.innerWidth || sy > window.innerHeight) continue;
+        const r = a.radius * modelSize, r2 = r * r;
+        const box = new THREE.Box3();
+        for (let i = 0; i < verts.length; i += 3) {
+          const dx = verts[i] - anchor.x, dy = verts[i + 1] - anchor.y, dz = verts[i + 2] - anchor.z;
+          if (dx * dx + dy * dy + dz * dz < r2) box.expandByPoint(v.set(verts[i], verts[i + 1], verts[i + 2]));
+        }
+        if (box.isEmpty()) continue;
+        const { min, max } = box;
+        const corners = [];
+        for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z])
+          corners.push(new THREE.Vector3(x, y, z));
+        const size = box.getSize(new THREE.Vector3()).multiplyScalar(100 / modelSize);
+        // 모델 로컬 좌표로 바꿔 둠 → 모델이 움직이는 동안에도 주석이 부위에 붙어 따라감
+        const toM = (p) => model.worldToLocal(pivot.localToWorld(p.clone()));
+        const anchorM = toM(anchor);
+        for (let c = 0; c < corners.length; c++) corners[c] = toM(corners[c]);
+
+        const g = el('g');
+        const dom = {
+          g,
+          box: el('rect', 'box', g),
+          ticks: el('path', 'tick', g),
+          lead: el('polyline', 'line', g),
+          dot: el('circle', 'dot', g),
+          label: el('text', 'label', g),
+          sub: el('text', 'sub', g),
+        };
+        // 선 길이를 1로 정규화 → 대시 오프셋으로 '그려지는 정도'를 0~1로 조절
+        for (const k of ['box', 'ticks', 'lead']) {
+          dom[k].setAttribute('pathLength', 1);
+          dom[k].setAttribute('stroke-dasharray', '1 2');
+          dom[k].setAttribute('stroke-dashoffset', 1);
+        }
+        dom.dot.setAttribute('r', 0);
+        const text = { label: `${a.id} — ${a.title}`, sub: `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)}` };
+        marks.push({ a, anchor: anchorM, corners, dom, text, i: marks.length });
+      }
+    }
+
+    const tmp = new THREE.Vector3();
+    function toScreen(p) {
+      tmp.copy(p);
+      pivot.localToWorld(tmp).project(camera);
+      return [(tmp.x + 1) / 2 * window.innerWidth, (1 - tmp.y) / 2 * window.innerHeight];
+    }
+
+    // ── 그리기 / 지우기 애니메이션 ─────────────────────────
+    // 한 주석이 그려지는 순서(ms): 점 → 인출선 → 글자 타이핑 → 박스 → 꺾쇠
+    const DRAW_STEPS = {
+      dot:   [0, 140],
+      lead:  [80, 520],
+      label: [460, 820],
+      sub:   [640, 900],
+      box:   [300, 1000],
+      ticks: [900, 1150],
+    };
+    const DRAW_TOTAL = 1150;
+    const DRAW_STAGGER = 160;  // 주석마다 시작 간격
+    const ERASE_MS = 650;      // 지울 때 한 주석이 되감기는 시간
+    const ERASE_STAGGER = 70;
+    let annoAnim = { mode: 'draw', t0: performance.now() };
+    const penEase = (t) => 1 - Math.pow(1 - t, 2.2); // 펜이 빠르게 나가다 끝에서 멈추듯
+    function partProgress(m, part, now) {
+      const [a, b] = DRAW_STEPS[part];
+      let t; // 그리기 타임라인 위의 시간
+      if (annoAnim.mode === 'draw') {
+        t = now - annoAnim.t0 - m.i * DRAW_STAGGER;
+      } else { // 지우기: 같은 타임라인을 빠르게 거꾸로 되감음 (나중에 그린 주석부터)
+        const e = now - annoAnim.t0 - (marks.length - 1 - m.i) * ERASE_STAGGER;
+        t = DRAW_TOTAL - Math.max(0, e) * (DRAW_TOTAL / ERASE_MS);
+      }
+      return penEase(Math.min(1, Math.max(0, (t - a) / (b - a))));
+    }
+    function startDraw() { annoAnim = { mode: 'draw', t0: performance.now() }; }
+    function startErase() {
+      annoAnim = { mode: 'erase', t0: performance.now() };
+      return ERASE_MS + Math.max(0, marks.length - 1) * ERASE_STAGGER; // 다 지워지는 데 걸리는 시간
+    }
+    const typed = (str, p) => str.slice(0, Math.round(str.length * p));
+
+    function toScreenM(p) {
+      tmp.copy(p);
+      modelRef.localToWorld(tmp).project(camera);
+      return [(tmp.x + 1) / 2 * window.innerWidth, (1 - tmp.y) / 2 * window.innerHeight];
+    }
+    function drawAnnotations(now = performance.now()) {
+      // 오른쪽 아래 제목·버튼 영역: 라벨이 여기에 걸리면 그 위로 밀어 올림
+      const ui = !buttons.classList.contains('hidden') && buttons.getBoundingClientRect();
+      const form = view === 'auth' && panel.getBoundingClientRect(); // 로그인 화면: 라벨이 폼 위로 오지 않게
+      for (const m of marks) {
+        const { a, anchor, corners, dom } = m;
+        const pDot = partProgress(m, 'dot', now);
+        dom.dot.setAttribute('r', 2 * pDot);
+        dom.lead.setAttribute('stroke-dashoffset', 1 - partProgress(m, 'lead', now));
+        dom.box.setAttribute('stroke-dashoffset', 1 - partProgress(m, 'box', now));
+        dom.ticks.setAttribute('stroke-dashoffset', 1 - partProgress(m, 'ticks', now));
+        dom.label.textContent = typed(m.text.label, partProgress(m, 'label', now));
+        dom.sub.textContent = typed(m.text.sub, partProgress(m, 'sub', now));
+
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const c of corners) {
+          const [x, y] = toScreenM(c);
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        dom.box.setAttribute('x', x0); dom.box.setAttribute('y', y0);
+        dom.box.setAttribute('width', x1 - x0); dom.box.setAttribute('height', y1 - y0);
+        const t = 8; // 모서리 꺾쇠
+        dom.ticks.setAttribute('d',
+          `M${x0},${y0 + t}V${y0}H${x0 + t} M${x1 - t},${y0}H${x1}V${y0 + t} ` +
+          `M${x1},${y1 - t}V${y1}H${x1 - t} M${x0 + t},${y1}H${x0}V${y1 - t}`);
+
+        const [ax, ay] = toScreenM(anchor);
+        let lx = ax + a.label[0];
+        let ly = ay + a.label[1];
+        const dir = Math.sign(a.label[0]) || 1;
+        const tail = 150 * dir;
+        let ex = lx - tail; // 꺾이는 지점
+        {
+          // 라벨이 차지하는 가로 범위 → 화면 오른쪽 밖으로 나가거나 폼과 겹치면 옆으로 밀어 냄
+          const textW = Math.max(m.text.label.length, m.text.sub.length) * 7.6;
+          const x0 = Math.min(ex, lx), x1 = Math.max(Math.max(ex, lx), Math.min(ex, lx) + 4 + textW);
+          let shift = 0;
+          if (x1 > window.innerWidth - 12) shift = window.innerWidth - 12 - x1;
+          if (form && ly + 18 > form.top - 16 && ly - 20 < form.bottom + 16 && x0 < form.right + 20 && x1 > form.left)
+            shift = Math.max(shift, form.right + 20 - x0);
+          lx += shift; ex += shift;
+        }
+        if (ui) {
+          const x0 = Math.min(ex, lx), x1 = Math.max(ex, lx) + 40; // 라벨 글자가 차지하는 가로 범위 (여유 포함)
+          if (x1 > ui.left - 12 && x0 < ui.right + 12) ly = Math.min(ly, ui.top - 30); // 라벨+치수 아래 끝이 제목 위 12px 이상
+        }
+        dom.lead.setAttribute('points', `${ax},${ay} ${ex},${ly} ${lx},${ly}`);
+        dom.dot.setAttribute('cx', ax); dom.dot.setAttribute('cy', ay);
+        const tx = dir > 0 ? ex + 4 : lx + 4;
+        dom.label.setAttribute('x', tx); dom.label.setAttribute('y', ly - 6);
+        dom.sub.setAttribute('x', tx); dom.sub.setAttribute('y', ly + 13);
+      }
+    }
+    // ─────────────────────────────────────────────────────
+
+    // ── 궤도선 레이어 (모델 뒤) ───────────────────────────
+    const orbitLayer = document.getElementById('orbit-layer');
+    // 궤도 요소 하나하나를 '점 목록'으로 들고 있다가, 앞에서부터 잘라 그려서 펜으로 긋는 효과를 냄
+    let orbitEls = [], orbitView = 'home';
+    const ORBIT_DRAW_SPREAD = 1300; // 그릴 때 첫 선과 마지막 선 사이 간격(ms)
+    const ORBIT_DRAW_DUR = 900;     // 선 하나가 그려지는 시간
+    const ORBIT_ERASE_SPREAD = 300; // 지울 때 (나중에 그린 선부터 되감음)
+    const ORBIT_ERASE_DUR = 450;
+    let orbitAnim = { mode: 'draw', t0: performance.now(), active: true };
+
+    function buildOrbits(view = orbitView) {
+      orbitView = view;
+      const W = window.innerWidth, H = window.innerHeight;
+      const S = Math.min(W, H) * ORBIT_SCALE;
+      orbitLayer.innerHTML = '';
+      orbitEls = [];
+      document.getElementById('orbits').setAttribute('viewBox', `0 0 ${W} ${H}`);
+      let seed = view === 'home' ? 7 : 23;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      let order = 0;
+      const reg = (e, data) => { orbitEls.push({ ...data, e, order: data.order ?? order++ }); return e; };
+      const mk = (tag, cls) => { const e = document.createElementNS(NS, tag); e.setAttribute('class', cls); orbitLayer.appendChild(e); return e; };
+      const P = (fx, fy) => [W * fx, H * fy];
+      const deg = Math.PI / 180;
+
+      // 기울어진 타원의 일부 구간만, 살짝 흔들리게 그리는 열린 곡선
+      // c: 중심, rx/ry: 반지름, rot: 기울기(도), a0→a1: 그릴 구간(도)
+      const arcPts = (c, rx, ry, rot, a0, a1, jitter = 0.004) => {
+        const pts = [], n = Math.max(24, Math.round(Math.abs(a1 - a0) / 3)), ph = rnd() * 6.28;
+        const t = rot * deg;
+        for (let i = 0; i <= n; i++) {
+          const a = (a0 + (a1 - a0) * i / n) * deg;
+          const k = 1 + jitter * Math.sin(a * 4 + ph) + jitter * 0.5 * (rnd() - 0.5);
+          const x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k;
+          pts.push([c[0] + x * Math.cos(t) - y * Math.sin(t), c[1] + x * Math.sin(t) + y * Math.cos(t)]);
+        }
+        return pts;
+      };
+      const draw = (pts, cls, ord) => {
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        reg(mk('path', cls), { kind: 'path', pts, cum, order: ord });
+        return pts;
+      };
+      const ray = (x1, y1, x2, y2, cls = 'ray', ord) => draw([[x1, y1], [x2, y2]], cls, ord);
+      const ring = (c, r, cls, a0 = -90, ord) => draw(arcPts(c, r, r, 0, a0, a0 + 360, 0), cls, ord);
+      const DISC = S * 0.0044; // 원반 크기 (처음 크기의 20%)
+      const discAt = ([x, y], k = 1) => reg(mk('circle', 'disc'), { kind: 'disc', cx: x, cy: y, r: DISC * k });
+      const at = (pts, f) => pts[Math.round((pts.length - 1) * f)];
+      // 희미한 스캔 줄무늬: 왼쪽에서 오른쪽으로 쓸듯이 나타남
+      const scanRow = (fy) => {
+        const o = order; let x = rnd() * 40;
+        while (x < W) {
+          const len = 2 + rnd() * 10, gap = 6 + rnd() * 70;
+          if (rnd() < 0.5) ray(x, H * fy, x + len, H * fy, 'scan', o + (x / W) * 4);
+          x += len + gap;
+        }
+        order = o + 4;
+      };
+
+      if (view === 'home') {
+        // ① 왼쪽 위에서 크게 휘어 내려오는 기울어진 궤도 다발 (끝이 열려 있음)
+        const A = P(0.22, 0.12);
+        const famA = [[1.00, 0.70, -18, -8, 128], [1.13, 0.77, -16, 5, 150], [0.62, 0.50, -26, -40, 95]];
+        const arcsA = famA.map(([rx, ry, rot, a0, a1], i) => {
+          const pts = arcPts(A, rx * S, ry * S, rot, a0, a1);
+          draw(pts, i === 2 ? 'fine' : 'ring');
+          return pts;
+        });
+
+        // ② 오른쪽 아래 바깥에서 거꾸로 감아 올라오는 궤도 (①과 엇갈림)
+        const B = P(1.08, 1.18);
+        const arcB = arcPts(B, 0.95 * S, 0.95 * S, 0, 185, 262);
+        draw(arcB, 'ring');
+
+        // ③ 위쪽을 스치는 가장 큰 회색 호
+        draw(arcPts(P(0.55, 1.55), 1.55 * S, 1.30 * S, 6, 228, 300, 0.002), 'ghost');
+
+        // ⑤ 궤도 위 짧은 눈금: ① 바깥 고리를 따라 일정 간격으로 수직 눈금
+        const outer = arcsA[1];
+        for (let i = 6; i < outer.length - 4; i += 10) {
+          const [x0, y0] = outer[i - 1], [x1, y1] = outer[i + 1], [x, y] = outer[i];
+          let nx = -(y1 - y0), ny = x1 - x0; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+          const len = ((i - 6) / 10) % 3 === 0 ? 18 : 8;
+          ray(x - nx * 2, y - ny * 2, x + nx * len, y + ny * len);
+        }
+
+        // 큰 궤도 위 원반들: [곡선, 곡선 위 위치(0~1), 크기 배율]
+        [[arcsA[0], 0.30, 0.9], [arcsA[1], 0.78, 1], [arcB, 0.55, 0.95]]
+          .forEach(([pts, f, k]) => discAt(pts[Math.round((pts.length - 1) * f)], k));
+
+        // ⑥ 화면 밖 한 점(오른쪽 아래)으로 모이는 긴 직선 두 개
+        const V = P(1.25, 0.95);
+        [[0.30, -0.02], [0.02, 0.38]].forEach(([fx, fy]) => ray(W * fx, H * fy, V[0], V[1]));
+
+        // ⑧ 희미한 스캔 줄무늬 두 줄
+        [0.30, 0.86].forEach(scanRow);
+      } else {
+        // ── 로그인 / 회원가입 화면용 궤도 ──
+        // 팔꿈치 관절(오른쪽 아래)을 중심으로 왼쪽 위로 크게 펼쳐지는 궤도 다발
+        const E = P(0.93, 0.80);
+        const famE = [[0.78, 0.70, 8, 178, 262], [0.86, 0.78, 5, 170, 250], [0.97, 0.86, 10, 186, 268], [0.60, 0.55, 14, 196, 246]];
+        const arcsE = famE.map(([rx, ry, rot, a0, a1], i) => draw(arcPts(E, rx * S, ry * S, rot, a0, a1), i === 3 ? 'fine' : 'ring'));
+
+        // 폼 영역(+여백)을 기준으로 선을 배치 → 폼 위로는 선이 지나가지 않음
+        const fr = panel.getBoundingClientRect();
+        const FX = fr.right + W * 0.05, FT = fr.top - H * 0.07, FB = fr.bottom + H * 0.07;
+
+        // 어깨 쪽(왼쪽 아래 바깥)에서 반대로 감아 올라가는 궤도 두 줄 (폼 오른쪽 아래를 스침)
+        const C = P(0.05, 1.35);
+        const arcC = draw(arcPts(C, 0.95 * S, 0.95 * S, 0, 312, 350), 'ring');
+        draw(arcPts(C, 1.05 * S, 1.02 * S, 3, 318, 346), 'ghost');
+
+        // 화면 위를 가로지르는 가장 큰 회색 호 (폼 위쪽에서 끝남)
+        draw(arcPts(P(0.30, -1.05), 1.60 * S, 1.35 * S, -4, 40, 84, 0.002), 'ghost');
+
+        // 팔꿈치를 감싸는 파선 원
+        ring(P(0.84, 0.77), S * 0.24, 'dashed', 150);
+
+        // 바깥 궤도 위 눈금
+        const outer = arcsE[2];
+        for (let i = 5; i < outer.length - 3; i += 6) {
+          const [x0, y0] = outer[i - 1], [x1, y1] = outer[i + 1], [x, y] = outer[i];
+          let nx = -(y1 - y0), ny = x1 - x0; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+          const len = (i / 6) % 3 === 0 ? 16 : 7;
+          ray(x + nx * 2, y + ny * 2, x - nx * len, y - ny * len);
+        }
+
+        // 오른쪽 위 화면 밖 한 점으로 모이는 긴 직선 세 개 (모두 폼 오른쪽에서 출발)
+        const V = P(1.12, -0.25);
+        [[FX / W + 0.02, 1.02], [FX / W + 0.20, 1.02], [FX / W + 0.40, 1.02]].forEach(([fx, fy]) => ray(W * fx, H * fy, V[0], V[1]));
+
+        // 궤도 위 원반들: [곡선, 곡선 위 위치(0~1), 크기 배율]
+        [[arcsE[0], 0.35, 0.9], [arcsE[2], 0.70, 1], [arcC, 0.55, 0.95]]
+          .forEach(([pts, f, k]) => discAt(at(pts, f), k));
+
+        [0.10, 0.93].forEach(scanRow);
+      }
+      // 로그인 화면이면 폼 자리(+여백)를 비움
+      const wrapG = document.getElementById('orbit-mask-wrap');
+      if (view === 'auth') {
+        const fr = panel.getBoundingClientRect(), padX = 36, padY = 30;
+        const hole = document.getElementById('form-hole-rect');
+        hole.setAttribute('x', fr.left - padX); hole.setAttribute('y', fr.top - padY);
+        hole.setAttribute('width', fr.width + padX * 2); hole.setAttribute('height', fr.height + padY * 2);
+        wrapG.setAttribute('mask', 'url(#form-hole)');
+      } else wrapG.removeAttribute('mask');
+      const maxOrder = Math.max(1, ...orbitEls.map((o) => o.order));
+      for (const o of orbitEls) o.f = o.order / maxOrder; // 0~1 로 정규화한 순서
+      updateOrbits(performance.now(), true);
+    }
+
+    // 점 목록의 앞쪽 p(0~1) 만큼만 경로로 만듦
+    function partialD(pts, cum, p) {
+      if (p <= 0) return '';
+      const L = cum[cum.length - 1] * p;
+      let d = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+      for (let i = 1; i < pts.length; i++) {
+        if (cum[i] <= L) { d += 'L' + pts[i][0].toFixed(1) + ',' + pts[i][1].toFixed(1); continue; }
+        const t = (L - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+        d += 'L' + (pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t).toFixed(1) + ',' + (pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t).toFixed(1);
+        break;
+      }
+      return d;
+    }
+    function orbitProgress(o, now) {
+      const el = now - orbitAnim.t0;
+      if (orbitAnim.mode === 'draw') return penEase(Math.min(1, Math.max(0, (el - o.f * ORBIT_DRAW_SPREAD) / ORBIT_DRAW_DUR)));
+      return 1 - penEase(Math.min(1, Math.max(0, (el - (1 - o.f) * ORBIT_ERASE_SPREAD) / ORBIT_ERASE_DUR)));
+    }
+    function updateOrbits(now, force = false) {
+      if (!orbitAnim.active && !force) return;
+      for (const o of orbitEls) {
+        const p = orbitProgress(o, now);
+        if (o.last === p) continue;
+        o.last = p;
+        if (o.kind === 'path') o.e.setAttribute('d', partialD(o.pts, o.cum, p));
+        else { o.e.setAttribute('cx', o.cx); o.e.setAttribute('cy', o.cy); o.e.setAttribute('r', o.r * p); }
+      }
+      const total = orbitAnim.mode === 'draw' ? ORBIT_DRAW_SPREAD + ORBIT_DRAW_DUR : ORBIT_ERASE_SPREAD + ORBIT_ERASE_DUR;
+      if (now - orbitAnim.t0 > total + 50) orbitAnim.active = false;
+    }
+    function startOrbitDraw() { orbitAnim = { mode: 'draw', t0: performance.now(), active: true }; orbitEls.forEach((o) => (o.last = null)); }
+    function startOrbitErase() {
+      orbitAnim = { mode: 'erase', t0: performance.now(), active: true };
+      return ORBIT_ERASE_SPREAD + ORBIT_ERASE_DUR;
+    }
+    buildOrbits('home');
+
+    new GLTFLoader().load('robot_arm_wip_2.glb', (gltf) => {
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const center = box.getCenter(new THREE.Vector3());
+      modelSize = box.getSize(new THREE.Vector3()).length();
+      model.position.sub(center);
+
+      base.add(model);
+      modelRef = model;
+      updateCamera();
+      toModelLocal(ANNOTATIONS);
+      buildAnnotations(model);
+      startDraw();
+      const m0 = modeFromHash();
+      if (m0) go('auth', false, m0);
+    });
+
+    // ── 화면 전환 ─────────────────────────────────────────
+    const buttons = document.getElementById('auth-buttons');
+    const panel = document.getElementById('auth-panel');
+    let view = 'home';
+    // 로그인 / 회원가입: 같은 화면·같은 모델 자세에서 문구와 입력 방식만 다름
+    const MODES = {
+      login:  { title: '로그인',   submit: '로그인',   pw: 'current-password', ask: '계정이 없나요?',    to: 'signup', link: '회원가입' },
+      signup: { title: '회원가입', submit: '회원가입', pw: 'new-password',     ask: '이미 계정이 있나요?', to: 'login',  link: '로그인' },
+    };
+    let mode = 'login';
+    function setMode(m) {
+      mode = MODES[m] ? m : 'login';
+      const c = MODES[mode];
+      panel.dataset.mode = mode;
+      panel.querySelector('h1').textContent = c.title;
+      panel.querySelector('.primary .txt').textContent = c.submit;
+      panel.querySelector('input[name=password]').setAttribute('autocomplete', c.pw);
+      panel.querySelector('.switch span').textContent = c.ask;
+      const sw = panel.querySelector('.switch button');
+      sw.textContent = c.link; sw.dataset.to = c.to;
+      panel.reset();
+    }
+    // 주소: #login / #signup (예전 #auth 는 로그인으로)
+    function modeFromHash() {
+      const h = location.hash.slice(1);
+      return h === 'signup' ? 'signup' : (h === 'login' || h === 'auth') ? 'login' : null;
+    }
+    function go(next, push = true, m = 'login') {
+      if (!modelRef) return;
+      if (next === 'auth') {
+        if (push) history.pushState({ view: 'auth', mode: m, pushed: true }, '', '#' + m);
+        if (view === 'auth') { // 로그인 ↔ 회원가입끼리는 문구만 바꿈
+          if (m !== mode) { panel.classList.remove('show'); setTimeout(() => { setMode(m); panel.classList.add('show'); }, 250); }
+          return;
+        }
+        setMode(m);
+      }
+      if (next === view) return;
+      view = next;
+      const eraseTime = Math.max(startErase(), startOrbitErase()); // ① 주석·궤도를 그린 순서의 반대로 지우고
+      if (next === 'auth') buttons.classList.add('hidden'); // 돌아갈 때는 모델이 도착한 뒤에 나타남
+      panel.classList.remove('show');
+      const list = next === 'auth' ? AUTH_ANNOTATIONS : ANNOTATIONS;
+      setTimeout(() => {                           // ② 지우기가 끝나 갈 때쯤 모델이 움직이기 시작
+        tween = { from: { q: cur.q.clone(), off: cur.off.clone(), zoom: cur.zoom }, to: POSES[next], t0: performance.now(),
+          mid: () => {                             // ③ 거의 도착했을 때 새 주석을 그리기 시작
+            // 최종 자세 기준으로 박스를 계산한 뒤 현재 자세로 되돌림 (주석은 모델을 따라가며 그려짐)
+            const keep = { q: cur.q.clone(), off: cur.off.clone(), zoom: cur.zoom };
+            Object.assign(cur, { q: POSES[next].q.clone(), off: POSES[next].off.clone(), zoom: POSES[next].zoom });
+            applyPose(); scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+            buildAnnotations(modelRef, list);
+            Object.assign(cur, keep); applyPose();
+            startDraw();
+            buildOrbits(next); startOrbitDraw();       //    궤도도 새 화면용으로 다시 그림
+          },
+          done: () => {
+            if (next === 'home') buttons.classList.remove('hidden');
+            if (next === 'auth') { panel.classList.add('show'); panel.querySelector('input').focus({ preventScroll: true }); }
+          } };
+      }, eraseTime * (1 - ERASE_OVERLAP));
+    }
+    // 제목 'Apocalipsis'를 아래 요소 폭에 꼭 맞춤 (글자 실제 잉크 폭 기준)
+    //  · 버튼 위: 버튼 두 개를 합친 폭  · 폼 위: 입력칸 폭
+    const BRAND_SCALE = 1.6; // 버튼 위 제목 폭 = 버튼 두 개 폭 × 이 값 (오른쪽 끝은 버튼과 맞춤)
+    function fitBrand() {
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = "100px 'Healzone'";
+      const m = c.measureText('Apocalipsis');
+      const ink = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 100; // 1px 당 잉크 폭
+      const trail = (m.width - m.actualBoundingBoxRight) / 100; // 글자 오른쪽 빈 여백 (1px 당)
+      const fit = (brand, width) => {
+        const fs = width / ink;
+        brand.style.fontSize = fs + 'px';
+        brand.style.marginRight = (-trail * fs) + 'px'; // 오른쪽 정렬 시 잉크 끝이 버튼 끝과 딱 맞도록
+      };
+      fit(buttons.querySelector('.brand'), buttons.querySelector('.row').offsetWidth * BRAND_SCALE);
+      fit(panel.querySelector('.brand'), panel.querySelector('input').offsetWidth);
+    }
+    document.fonts.load("40px 'Healzone'").then(fitBrand);
+    window.addEventListener('resize', fitBrand);
+    buttons.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go('auth', true, b.dataset.auth); });
+    // 로그인 ↔ 회원가입 전환 링크: 기록을 덮어써서 '뒤로'는 항상 메인으로
+    panel.querySelector('.switch button').addEventListener('click', (e) => {
+      const to = e.currentTarget.dataset.to;
+      history.replaceState({ ...(history.state || {}), view: 'auth', mode: to }, '', '#' + to);
+      go('auth', false, to);
+    });
+    // 로그인·회원가입 화면의 Apocalipsis 제목: 누르면 타이틀 화면으로
+    panel.querySelector('.brand').addEventListener('click', (e) => {
+      e.preventDefault();
+      if (history.state && history.state.pushed) history.back();
+      else { history.replaceState(null, '', location.pathname + location.search); go('home', false); }
+    });
+    window.addEventListener('popstate', () => { const m = modeFromHash(); go(m ? 'auth' : 'home', false, m || 'login'); });
+    // 제출: 실제 인증은 아직 없음 → 입력한 아이디만 들고 로그인 후 메인(app.html)으로 넘어감
+    panel.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = panel.querySelector('input[name=username]').value.trim();
+      sessionStorage.setItem('apocalipsis:user', id);
+      panel.classList.remove('show');
+      document.body.style.transition = 'opacity 0.5s ease';
+      document.body.style.opacity = '0';
+      setTimeout(() => { location.href = 'app.html'; }, 500);
+    });
+    // 브라우저 뒤로가기로 돌아왔을 때(페이지 캐시) 흐려진 화면을 되살림
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { document.body.style.opacity = '1'; if (view === 'auth') panel.classList.add('show'); } });
+
+    const target = { x: 0, y: 0 };
+    let inside = true;
+    window.addEventListener('pointermove', (e) => {
+      inside = true;
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = (e.clientY / window.innerHeight) * 2 - 1;
+      target.y = nx * MAX_TILT_Y;
+      target.x = ny * MAX_TILT_X;
+    });
+    document.addEventListener('pointerleave', () => { inside = false; target.x = 0; target.y = 0; });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateCamera();
+      buildOrbits(orbitView);
+    });
+
+    renderer.setAnimationLoop((now) => {
+      stepTween(now);
+      const k = inside ? EASE : EASE_RETURN;
+      pivot.rotation.x += (target.x - pivot.rotation.x) * k;
+      pivot.rotation.y += (target.y - pivot.rotation.y) * k;
+      renderer.render(scene, camera);
+      drawAnnotations(now);
+      updateOrbits(now);
+      orbitLayer.setAttribute('transform',
+        `translate(${-pivot.rotation.y / MAX_TILT_Y * ORBIT_PARALLAX} ${-pivot.rotation.x / MAX_TILT_X * ORBIT_PARALLAX})`);
+    });
+  </script>
+</body>
+</html>

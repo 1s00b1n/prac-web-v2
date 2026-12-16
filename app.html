@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apocalipsis</title>
+  <style>
+    @font-face { font-family: 'Healzone'; src: url('fonts/healzone-by-thUg-inc.ttf') format('truetype'); font-display: block; }
+
+    /* 첫 화면과 같은 바탕·글꼴·여백(좌우 5vw) */
+    :root { --bg: #e2e2e2; --ink: #111; --mute: #555; --line: #111; --pad: 5vw; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); }
+    body {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em;
+      opacity: 0; transition: opacity 0.6s ease;
+    }
+    body.ready { opacity: 1; }
+    button { font: inherit; letter-spacing: inherit; cursor: pointer; }
+
+    /* ── 최상단: 사이트명 + 유저 아이디 ── */
+    .top {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 28px var(--pad) 24px;
+    }
+    .brand {
+      font-family: 'Healzone', serif; font-weight: normal; letter-spacing: 0; color: var(--ink);
+      font-size: 26px; line-height: 0.44; height: 1em; /* 이 폰트는 위 여백이 커서 줄 높이로 보정 */
+      text-decoration: none; white-space: nowrap;
+    }
+    .user { display: flex; align-items: center; gap: 16px; font-size: 11px; }
+    .user .label { color: var(--mute); }
+    .user .id { color: var(--ink); }
+    .user button {
+      font-size: 10px; padding: 6px 12px; background: transparent; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 0; transition: background 0.2s, color 0.2s;
+    }
+    .user button:hover { background: var(--ink); color: var(--bg); }
+
+    /* ── 내비게이션 ── */
+    nav {
+      margin: 0 var(--pad); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+      display: flex; gap: 0;
+    }
+    nav a {
+      position: relative; display: block; padding: 13px 28px 12px 0; margin-right: 28px;
+      font-size: 11px; color: var(--mute); text-decoration: none; transition: color 0.2s;
+    }
+    nav a .no { color: #999; margin-right: 8px; }
+    nav a:hover, nav a[aria-current="page"] { color: var(--ink); }
+    /* 현재 메뉴: 아래 선 위에 굵은 표시 */
+    nav a::after {
+      content: ''; position: absolute; left: 0; right: 28px; bottom: -1px; height: 2px; background: var(--ink);
+      transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    nav a:hover::after, nav a[aria-current="page"]::after { transform: scaleX(1); }
+
+    /* ── 콘텐츠 자리 (아직 비어 있음) ── */
+    main { padding: 48px var(--pad); min-height: 60vh; }
+
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="app.html" aria-label="Apocalipsis">Apocalipsis</a>
+    <div class="user">
+      <span><span class="label">ID —</span> <span class="id" id="user-id">GUEST</span></span>
+      <button type="button" id="logout">로그아웃</button>
+    </div>
+  </header>
+
+  <nav aria-label="주요 메뉴">
+    <a href="#main" aria-current="page"><span class="no">01</span>메인</a>
+    <a href="ops.html"><span class="no">02</span>작전</a>
+    <a href="#life"><span class="no">03</span>생활</a>
+    <a href="#shop"><span class="no">04</span>상점</a>
+    <a href="character.html"><span class="no">05</span>캐릭터</a>
+  </nav>
+
+  <main id="content"><!-- 콘텐츠는 나중에 --></main>
+
+  <script>
+    // 로그인 화면에서 넘겨준 아이디 표시 (실제 인증은 아직 없음)
+    const id = sessionStorage.getItem('apocalipsis:user');
+    if (id) document.getElementById('user-id').textContent = id;
+
+    document.getElementById('logout').addEventListener('click', () => {
+      sessionStorage.removeItem('apocalipsis:user');
+      document.body.classList.remove('ready');
+      setTimeout(() => { location.href = 'index.html'; }, 400);
+    });
+
+    // 메뉴: 누른 항목을 현재 메뉴로 표시 (주소 #으로 유지)
+    const links = [...document.querySelectorAll('nav a')];
+    function syncNav() {
+      const cur = location.hash || '#main';
+      links.forEach((a) => a.getAttribute('href') === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    }
+    window.addEventListener('hashchange', syncNav);
+    syncNav();
+
+    document.fonts.load("26px 'Healzone'").then(() => document.body.classList.add('ready'));
+  </script>
+</body>
+</html>

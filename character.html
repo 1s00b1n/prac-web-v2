@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apocalipsis — 캐릭터</title>
+  <style>
+    @font-face {
+      font-family: 'SlowGothic';
+      src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2304-01@1.0/neurimboGothicRegular.woff2') format('woff2');
+      font-weight: normal;
+      font-display: swap;
+    }
+    @font-face { font-family: 'Healzone'; src: url('fonts/healzone-by-thUg-inc.ttf') format('truetype'); font-display: block; }
+
+    /* 메인(app.html)과 같은 바탕·글꼴·여백 */
+    :root { --bg: #e2e2e2; --ink: #111; --mute: #555; --line: #111; --red: #DE4421; --pad: 5vw; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); }
+    body {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em;
+      opacity: 0; transition: opacity 0.6s ease;
+    }
+    body.ready { opacity: 1; }
+    button { font: inherit; letter-spacing: inherit; cursor: pointer; color: inherit; }
+
+    /* ── 최상단 + 내비게이션 (app.html과 동일) ── */
+    .top, nav { position: relative; z-index: 3; }
+    .top { display: flex; align-items: center; justify-content: space-between; padding: 28px var(--pad) 24px; }
+    .brand {
+      font-family: 'Healzone', serif; font-weight: normal; letter-spacing: 0; color: var(--ink);
+      font-size: 26px; line-height: 0.44; height: 1em; text-decoration: none; white-space: nowrap;
+    }
+    .user { display: flex; align-items: center; gap: 16px; font-size: 11px; }
+    .user .label { color: var(--mute); }
+    .user button {
+      font-size: 10px; padding: 6px 12px; background: transparent; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 0; transition: background 0.2s, color 0.2s;
+    }
+    .user button:hover { background: var(--ink); color: var(--bg); }
+    nav { margin: 0 var(--pad); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; }
+    nav a {
+      position: relative; display: block; padding: 13px 28px 12px 0; margin-right: 28px;
+      font-size: 11px; color: var(--mute); text-decoration: none; transition: color 0.2s;
+    }
+    nav a .no { color: #999; margin-right: 8px; }
+    nav a:hover, nav a[aria-current="page"] { color: var(--ink); }
+    nav a::after {
+      content: ''; position: absolute; left: 0; right: 28px; bottom: -1px; height: 2px; background: var(--ink);
+      transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    nav a:hover::after, nav a[aria-current="page"]::after { transform: scaleX(1); }
+
+    /* ── 로봇 캔버스: 화면 전체, 머리글 뒤 ── */
+    #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+    #readout { position: fixed; left: var(--pad); bottom: 8vh; z-index: 3; font-size: 9px; color: var(--mute); letter-spacing: 0.18em; line-height: 1.8; }
+    #readout b { font-weight: normal; color: var(--ink); }
+    /* ── 포즈 조절 패널 (?edit) ── */
+    #pose-panel {
+      position: fixed; z-index: 5; top: 110px; right: 16px; bottom: 16px; width: 320px; overflow-y: auto;
+      background: rgba(226, 226, 226, 0.94); border: 1px solid var(--line); padding: 10px 12px; font-size: 10px; letter-spacing: 0.04em;
+    }
+    #pose-panel .pp-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    #pose-panel .pp-head span { color: var(--mute); font-size: 9px; }
+    #pose-panel details { border-top: 1px solid #bbb; padding: 6px 0; }
+    #pose-panel summary { cursor: pointer; font-weight: bold; padding: 2px 0; }
+    #pose-panel summary em { font-style: normal; font-weight: normal; color: var(--red); margin-left: 6px; }
+    #pose-panel .pp-row { display: grid; grid-template-columns: 1fr 40px; gap: 0 6px; margin: 6px 0 2px; }
+    #pose-panel .pp-row output { text-align: right; }
+    #pose-panel .pp-row input { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; accent-color: #111; }
+    #pose-panel .pp-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; border-top: 1px solid #bbb; padding-top: 8px; }
+    #pose-panel button { font-size: 10px; padding: 6px 10px; background: transparent; border: 1px solid var(--line); }
+    #pose-panel button:hover { background: var(--ink); color: var(--bg); }
+    #pose-panel .pp-bar span { color: var(--mute); font-size: 9px; }
+    #pose-panel textarea { width: 100%; margin-top: 6px; font: 9px ui-monospace, monospace; resize: vertical; }
+    /* ── 왼쪽 메뉴 (작전 페이지와 같은 모양) ── */
+    #loadout { position: relative; z-index: 3; margin: 28px var(--pad) 0; width: 230px; padding: 12px 20px 14px 0; }
+    .eyebrow { font-size: 9px; color: var(--mute); letter-spacing: 0.18em; }
+    #loadout h2 { margin: 8px 0 18px; font-family: 'SlowGothic', sans-serif; font-size: 20px; font-weight: normal; letter-spacing: 0.06em; }
+    #loadout ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; position: relative; }
+    /* 검은 막대: 마우스를 올린 항목(없으면 선택된 항목) 자리로 미끄러져 이동 */
+    #loadout .bar { position: absolute; left: -10px; top: 0; width: 172px; height: 32px; background: var(--ink); opacity: 0; pointer-events: none;
+      transition: transform 0.32s cubic-bezier(.2,.8,.2,1), opacity 0.2s; }
+    #loadout li { position: relative; z-index: 1; }
+    #loadout li button {
+      display: flex; align-items: center; gap: 14px; width: 172px; height: 32px; margin-left: -10px; padding: 0 10px; text-align: left;
+      background: transparent; border: none; border-radius: 0; font-size: 12px; font-weight: 500; color: var(--ink);
+      position: relative; transition: color 0.2s;
+    }
+    #loadout li button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+    #loadout li button:focus, #loadout li button:focus-visible { outline: none; }
+    #loadout li button[aria-pressed="true"] { font-weight: 600; }
+    #loadout li button.on { color: #fff; }
+
+    /* ── 바운딩박스 · 인출선 (타이틀 화면과 같은 모양) ── */
+    /* 다른 탭으로 갈 때 모델이 서서히 사라짐 (시간 기준이라 화면이 느려도 같은 길이) */
+    #stage { transition: opacity 0.55s ease 0.15s; }
+    #stage.gone { opacity: 0; }
+    #overlay { position: fixed; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+    #overlay .label { font-size: 11px; letter-spacing: 0.08em; fill: #111; }
+    #overlay .sub   { font-size: 9px;  letter-spacing: 0.08em; fill: #555; }
+    #overlay .line  { stroke: #111; stroke-width: 1; fill: none; }
+    #overlay .box   { stroke: #111; stroke-width: 1; fill: none; }
+    #overlay .tick  { stroke: #111; stroke-width: 1.5; fill: none; }
+    #overlay .dot   { fill: #111; }
+    /* 인출선 글자는 눌러서 그 부위를 크게 볼 수 있음 */
+    #overlay .hit { pointer-events: auto; cursor: pointer; fill: transparent; }
+    #overlay g.hover .label { font-weight: 700; }
+
+    /* ── 부위 확대: 가운데만 또렷하고 바깥은 흐리게 ── */
+    #blur { position: fixed; inset: 0; z-index: 1; opacity: 0; pointer-events: none; transition: opacity 0.6s ease;
+      background: rgba(226,226,226,0.12); -webkit-backdrop-filter: blur(4px) saturate(0.85); backdrop-filter: blur(4px) saturate(0.85);
+      --fx: 36%; --fy: 52%;
+      -webkit-mask-image: radial-gradient(circle at var(--fx) var(--fy), transparent 0 150px, #000 360px);
+              mask-image: radial-gradient(circle at var(--fx) var(--fy), transparent 0 150px, #000 360px); }
+    /* 크게 확대하면 모델이 머리글·왼쪽 메뉴 뒤로 지나가므로, 그 자리에만 부드럽게 바탕색을 깔아 글자가 읽히게 */
+    #focus-veil { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.6s ease;
+      background:
+        linear-gradient(to bottom, rgba(226,226,226,0.82) 0, rgba(226,226,226,0.6) 110px, rgba(226,226,226,0.25) 170px, rgba(226,226,226,0) 240px),
+        linear-gradient(to right, rgba(226,226,226,0.92) 0, rgba(226,226,226,0.85) calc(5vw + 200px), rgba(226,226,226,0) calc(5vw + 330px)); }
+    body.focus #focus-veil { opacity: 1; }
+    body.focus #blur { opacity: 1; pointer-events: auto; cursor: zoom-out; }
+
+    /* ── 오른쪽 설명판: 작전 지도 위 지역 표시와 같은 글자 모양, 비스듬히 놓여 공간감 ── */
+    /* 설명판: 메뉴 아래쪽 선과 창 아래 끝 사이 정가운데 (바탕 여백 110px만큼 보정), 오른쪽 끝은 페이지 여백 선에 맞춤 */
+    #focus-panel { position: fixed; z-index: 4; right: calc(var(--pad) + 60px); top: calc((var(--nav-b, 165px) + 100vh) / 2 + 110px); width: 340px; pointer-events: none; }
+    #focus-panel .fp { transform-origin: 100% 50%; opacity: 0; translate: 0 -50%;
+      /* 글자 뒤로 모델이 비쳐도 읽히도록 가장자리가 부드럽게 사라지는 바탕 */
+      margin: -110px -150px; padding: 110px 150px;
+      background: radial-gradient(closest-side, rgba(226,226,226,0.94) 50%, rgba(226,226,226,0.6) 72%, rgba(226,226,226,0) 100%);   /* 바탕이 상자 끝에 닿기 전에 0이 되어 경계가 안 생김 */
+      transform: translateX(40px);
+      transition: opacity 0.45s ease, transform 0.7s cubic-bezier(.2,.8,.2,1); }
+    body.focus #focus-panel { pointer-events: auto; }
+    body.focus #focus-panel .fp { opacity: 1; transform: none; }
+    .fp .eyebrow b { color: var(--ink); font-weight: 600; }
+    .fp-kr { margin: 10px 0 6px; font-family: 'SlowGothic', sans-serif; font-weight: normal; font-size: 54px; line-height: 1; letter-spacing: 0.32em; white-space: nowrap; }
+    .fp-en { font-size: 11px; color: var(--mute); letter-spacing: 0.32em; }
+    .fp-mid { display: flex; align-items: flex-end; gap: 16px; margin-top: 14px; }
+    .fp-num { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 200; font-size: 100px; line-height: 0.8; letter-spacing: 0; min-width: 2ch; }
+    .fp-tags { display: grid; gap: 5px; padding-bottom: 4px; }
+    .fp-tags span { justify-self: start; background: var(--ink); color: #fff; font: 700 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.08em; padding: 4px 9px 3px;
+      clip-path: inset(0 100% 0 0); transition: clip-path 0.4s cubic-bezier(.2,.8,.2,1); }
+    body.focus .fp-tags span { clip-path: inset(0 0 0 0); }
+    body.focus .fp-tags span:nth-child(2) { transition-delay: 0.12s; }
+    .fp-rule { display: flex; gap: 10px; margin: 14px 0 16px; height: 3px; }
+    .fp-rule i { display: block; background: var(--ink); height: 3px; width: 0; transition: width 0.5s cubic-bezier(.2,.8,.2,1) 0.2s; }
+    .fp-rule i + i { height: 1px; margin-top: 1px; transition-delay: 0.35s; }
+    body.focus .fp-rule i { width: 70px; }
+    .fp-rule i + i { flex: 1; width: auto; max-width: 0; transition: max-width 0.6s cubic-bezier(.2,.8,.2,1) 0.35s; }
+    body.focus .fp-rule i + i { max-width: 100%; }
+    .fp-desc { margin: 0 0 18px; font-size: 12px; line-height: 1.7; letter-spacing: 0.04em; min-height: 3.4em; }
+    .fp-data { max-width: 340px; display: grid; grid-template-columns: auto 1fr; gap: 6px 0; margin: 0 0 22px; font: 600 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.12em; }
+    .fp-data dt { margin: 0; } .fp-data dd { margin: 0; text-align: right; }
+    .fp-data dd.ok::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: var(--red); vertical-align: 1px; }
+    .fp-list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 2px; }
+    .fp-list button:focus { outline: none; }
+    .fp-list button { display: flex; align-items: baseline; gap: 12px; width: calc(100% + 10px); padding: 4px 10px; margin-left: -10px; border: none; background: transparent; text-align: left; font-size: 12px; color: var(--ink); }
+    .fp-list button .n { font-size: 10px; color: var(--mute); }
+    .fp-list button small { margin-left: auto; font-size: 9px; color: var(--mute); letter-spacing: 0.14em; }
+    .fp-list button:hover { background: rgba(17,17,17,0.08); }
+    .fp-list button[aria-current="true"] { background: var(--ink); color: #fff; }
+    .fp-list button[aria-current="true"] .n, .fp-list button[aria-current="true"] small { color: #bbb; }
+    .fp-back { display: flex; justify-content: space-between; align-items: center; width: 172px; margin-left: auto; height: 32px; padding: 0 10px; border: none; background: var(--ink); color: #fff; font: 600 12px 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; letter-spacing: 0.2em; transition: background 0.2s; }
+    .fp-back:hover { background: var(--red); }
+    .fp-back span { font: 500 10px ui-monospace, Menlo, monospace; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="stage" aria-label="캐릭터 모델"></canvas>
+  <svg id="overlay" aria-hidden="true"></svg>
+  <div id="blur" aria-hidden="true"></div>
+  <div id="focus-veil" aria-hidden="true"></div>
+  <section id="focus-panel" aria-live="polite">
+    <div class="fp">
+      <div class="eyebrow">IMPLANT — <b id="fp-idx">01</b> / 05</div>
+      <h3 class="fp-kr" id="fp-kr"></h3>
+      <div class="fp-en" id="fp-en"></div>
+      <div class="fp-mid"><div class="fp-num" id="fp-num"></div><div class="fp-tags"><span>IMPLANT</span><span id="fp-tag2">UNIT</span></div></div>
+      <div class="fp-rule"><i></i><i></i></div>
+      <p class="fp-desc" id="fp-desc"></p>
+      <ol class="fp-list" id="fp-list"></ol>
+      <button type="button" class="fp-back" id="fp-back">돌아가기<span>ESC ←</span></button>
+    </div>
+  </section>
+
+  <header class="top">
+    <a class="brand" href="app.html" aria-label="Apocalipsis">Apocalipsis</a>
+    <div class="user">
+      <span><span class="label">ID —</span> <span class="id" id="user-id">GUEST</span></span>
+      <button type="button" id="logout">로그아웃</button>
+    </div>
+  </header>
+
+  <nav aria-label="주요 메뉴">
+    <a href="app.html#main"><span class="no">01</span>메인</a>
+    <a href="ops.html"><span class="no">02</span>작전</a>
+    <a href="app.html#life"><span class="no">03</span>생활</a>
+    <a href="app.html#shop"><span class="no">04</span>상점</a>
+    <a href="character.html" aria-current="page"><span class="no">05</span>캐릭터</a>
+  </nav>
+
+  <aside id="loadout">
+    <div class="eyebrow">UNIT — LOADOUT</div>
+    <h2>캐릭터</h2>
+    <ol id="loadout-list"></ol>
+  </aside>
+
+  <div id="readout"><span id="status">LOADING UNIT DATA</span></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ───────── 공통: 아이디 / 로그아웃 ─────────
+    const uid = sessionStorage.getItem('apocalipsis:user');
+    if (uid) document.getElementById('user-id').textContent = uid;
+    document.getElementById('logout').addEventListener('click', () => {
+      sessionStorage.removeItem('apocalipsis:user');
+      document.body.classList.remove('ready');
+      setTimeout(() => { location.href = 'index.html'; }, 400);
+    });
+    document.fonts.load("26px 'Healzone'").then(() => document.body.classList.add('ready'));
+
+    const Q = new URLSearchParams(location.search);
+    const REST = Q.has('rest');            // 포즈 없이 원래 자세로 보기
+    const statusEl = document.getElementById('status');
+
+    // ───────── 장면 ─────────
+    const canvas = document.getElementById('stage');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe2e2e2);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.7;   // 금속 반사가 보이도록 주변 반사를 키움
+    // 퍼지는 빛은 줄이고 한쪽 빛을 세게 해서 그림자 대비를 살림
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x808080, 0.6));
+    const key = new THREE.DirectionalLight(0xffffff, 3.0); key.position.set(-30, 60, 50); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.0); rim.position.set(40, 20, -50); scene.add(rim);
+    // 회색 막: 바탕색 안개를 얇게 깔아 모델 전체가 바탕과 같은 톤으로 살짝 덮이게
+    scene.fog = new THREE.Fog(0xe2e2e2, 0, 1);
+
+    const camera = new THREE.PerspectiveCamera(18, 1, 1, 2000);   // 화각을 좁혀 원근 왜곡(가까운 머리가 커 보임)을 줄임
+    const AIM = new THREE.Vector3(0, 21, 0);  // 머리글 높이만큼 로봇을 살짝 아래로
+    function resize() {
+      const w = innerWidth, h = innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      // 화면 높이에 맞춰 로봇 전체가 들어오도록 거리 조절
+      const dist = 52 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.62 * 0.7 / (PP.zoom / 100);
+      // 카메라 높이: 음수면 아래에서 올려다봄
+      const tilt = PP.camTilt * DEG;
+      camera.position.set(0, AIM.y + Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+      scene.fog.far = dist / 0.1;            // 모델 위치에서 바탕색이 약 10% 섞이도록
+      camera.lookAt(AIM);
+      camera.updateProjectionMatrix();
+    }
+    addEventListener('resize', resize);   // 처음 맞춤은 포즈 값을 읽은 뒤 applyView()에서
+
+    // ───────── 관절 (원래 자세 기준, 모델 좌표: 앞 +z, 위 +y, 로봇 왼쪽 +x) ─────────
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const J = {
+      pelvis: V(0, 8.1, 0.15), spine: V(0, 9.3, 0.2), neck: V(0, 13.0, -0.35), headTop: V(0, 15.0, -0.3),
+      shoR: V(-2.03, 11.97, -0.61), elbR: V(-2.45, 9.3, -1.0), wriR: V(-3.08, 7.0, -0.1), tipR: V(-3.0, 5.5, 0.4),
+      shoL: V(1.97, 11.96, -0.64), elbL: V(2.3, 9.27, -1.04), wriL: V(2.9, 6.96, -0.15), tipL: V(2.8, 5.5, 0.4),
+      // 다리는 새 다리처럼 뒤로 꺾이는 구조: 엉덩이 → 무릎 → 뒤꿈치 관절 → 발목 → 발끝
+      hipR: V(-1.28, 8.0, 0.2), kneR: V(-1.3, 4.64, 0.15), hockR: V(-1.0, 3.5, -1.5), ankR: V(-1.15, 0.77, -0.54), toeR: V(-1.2, 0.2, 1.2),
+      hipL: V(1.31, 8.0, 0.2), kneL: V(1.34, 4.65, 0.16), hockL: V(1.1, 3.5, -1.5), ankL: V(1.22, 0.78, -0.53), toeL: V(1.25, 0.2, 1.2),
+    };
+    // 뼈: [이름, 부모, 관절, (예전 부위 분류용 선분 시작, 끝, 반경)]
+    const BONES = [
+      ['pelvis', null, 'pelvis', V(0, 7.0, 0.15), V(0, 9.2, 0.15), 0.9],
+      ['spine', 'pelvis', 'spine', V(0, 9.3, 0.0), V(0, 12.8, -0.3), 1.0],
+      ['head', 'spine', 'neck', V(0, 13.4, -0.3), J.headTop, 0.8],
+      ['uArmR', 'spine', 'shoR', J.shoR, J.elbR, 0.5],
+      ['fArmR', 'uArmR', 'elbR', J.elbR, J.wriR, 0.5],
+      ['handR', 'fArmR', 'wriR', J.wriR, J.tipR, 0.5],
+      ['uArmL', 'spine', 'shoL', J.shoL, J.elbL, 0.5],
+      ['fArmL', 'uArmL', 'elbL', J.elbL, J.wriL, 0.5],
+      ['handL', 'fArmL', 'wriL', J.wriL, J.tipL, 0.5],
+      ['thighR', 'pelvis', 'hipR', J.hipR, J.kneR, 0.6],
+      ['calfR', 'thighR', 'kneR', J.kneR, J.kneR.clone().lerp(J.hockR, 0.7), 0.4],
+      ['shankR', 'calfR', 'hockR', J.hockR, J.ankR, 0.55],
+      ['footR', 'shankR', 'ankR', J.ankR, J.toeR, 0.5],
+      ['thighL', 'pelvis', 'hipL', J.hipL, J.kneL, 0.6],
+      ['calfL', 'thighL', 'kneL', J.kneL, J.kneL.clone().lerp(J.hockL, 0.7), 0.4],
+      ['shankL', 'calfL', 'hockL', J.hockL, J.ankL, 0.55],
+      ['footL', 'shankL', 'ankL', J.ankL, J.toeL, 0.5],
+    ];
+    const IDX = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
+
+    // ───────── 기준 뼈대: 포즈를 먼저 이 간단한 뼈대에 잡고, 실제 모델에 옮김 ─────────
+    const bones = BONES.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
+    BONES.forEach(([, parent, joint], i) => {
+      const pj = parent ? J[BONES[IDX[parent]][2]] : V(0, 0, 0);
+      bones[i].position.copy(J[joint]).sub(pj);
+      if (parent) bones[IDX[parent]].add(bones[i]);
+    });
+
+    // ───────── 포즈 값 (각도는 모두 도 단위) ─────────
+    // 주소에 ?edit 를 붙이면 오른쪽 패널에서 슬라이더로 바꾸고 '값 복사'로 이 형식 그대로 복사할 수 있음
+    // R = 로봇 오른쪽, L = 로봇 왼쪽 (화면에서 어느 쪽인지는 패널 제목에 표시)
+    const DEFAULT_POSE = {
+      lean: 31, chest: 23, twist: -19, sideTilt: -6, headNod: -9, headTurn: 18, headTilt: 8,
+      'R.uA': -67, 'R.uB': 73, 'R.fA': -21, 'R.fB': 36, 'R.hA': -26, 'R.hB': 46, 'R.palm': -27, 'R.grip': 52,
+      'L.uA': -68, 'L.uB': 54, 'L.fA': 112, 'L.fB': 120, 'L.hA': -92, 'L.hB': 55, 'L.palm': 91, 'L.grip': 0,
+      'R.fwd': 63, 'R.out': -13, 'R.twist': -14, 'R.knee': 120, 'R.foot': 53,
+      'L.fwd': 71, 'L.out': 15, 'L.twist': 16, 'L.knee': 85, 'L.foot': 36,
+      camTilt: -18, yaw: 54, zoom: 160, height: -3.5, mirror: 0,
+    };
+    const EDIT = Q.has('edit');
+    const SAVE_KEY = 'apocalipsis:pose';
+    const PP = Object.assign({}, DEFAULT_POSE, EDIT ? JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') : {});
+
+    const DEG = Math.PI / 180;
+    const D = (x, y, z) => V(x, y, z).normalize();
+    const R = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
+    // 팔 방향: a = 앞뒤 (0 아래, 90 앞, -90 뒤, 180 위), b = 옆으로 벌림 (0 몸 옆, 90 완전히 옆)
+    function armDir(S, a, b) {
+      const out = S === 'L' ? 1 : -1;
+      a *= DEG; b *= DEG;
+      return D(out * Math.sin(b), -Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b));
+    }
+    function buildPose() {
+      const P = {
+        pelvis: R(PP.lean * DEG, 0, 0),
+        spine: R(PP.chest * DEG, PP.twist * DEG, PP.sideTilt * DEG),
+        head: R(PP.headNod * DEG, PP.headTurn * DEG, PP.headTilt * DEG),
+      };
+      for (const S of ['R', 'L']) {
+        const k = (n) => PP[S + '.' + n], out = S === 'L' ? 1 : -1;
+        P['uArm' + S] = [armDir(S, k('uA'), k('uB')), 0];
+        P['fArm' + S] = [armDir(S, k('fA'), k('fB')), 0];
+        P['hand' + S] = [armDir(S, k('hA'), k('hB')), 0];
+        P['thigh' + S] = R(-k('fwd') * DEG, k('twist') * DEG, out * k('out') * DEG);
+        P['calf' + S] = R(k('knee') * DEG, 0, 0);
+        P['shank' + S] = R(0.1, 0, 0);
+        P['foot' + S] = R(k('foot') * DEG, 0, 0);
+      }
+      return P;
+    }
+    const TIP = { uArmR: 'elbR', fArmR: 'wriR', handR: 'tipR', uArmL: 'elbL', fArmL: 'wriL', handL: 'tipL' };
+
+    // 각 뼈의 목표 지역 회전(local) 계산: 부모부터 차례로
+    const target = bones.map(() => new THREE.Quaternion());
+    function solve(POSE) {
+      const world = bones.map(() => new THREE.Quaternion());
+      BONES.forEach(([name, parent, joint], i) => {
+        const pw = parent ? world[IDX[parent]] : new THREE.Quaternion();
+        const p = POSE[name];
+        if (p instanceof THREE.Quaternion) {
+          world[i].copy(pw).multiply(p);
+        } else if (p) {
+          const rest = J[TIP[name]].clone().sub(J[joint]).normalize();
+          world[i].setFromUnitVectors(rest, p[0]);
+        } else world[i].copy(pw);
+        target[i].copy(pw).invert().multiply(world[i]);
+      });
+    }
+
+    // 기준 뼈대에 포즈를 적용하고, 관절 위치와 회전을 꺼내 둠
+    const refPos = {}, refQ = {};
+    function computeRef() {
+      solve(buildPose());
+      bones.forEach((b, i) => b.quaternion.copy(target[i]));
+      bones[0].updateMatrixWorld(true);
+      BONES.forEach(([name, , joint], i) => {
+        refPos[joint] = bones[i].getWorldPosition(new THREE.Vector3());
+        refQ[name] = bones[i].getWorldQuaternion(new THREE.Quaternion());
+      });
+      refPos.tipR = bones[IDX.handR].localToWorld(J.tipR.clone().sub(J.wriR));
+      refPos.tipL = bones[IDX.handL].localToWorld(J.tipL.clone().sub(J.wriL));
+    }
+    const refDir = (a, b) => refPos[b].clone().sub(refPos[a]).normalize();
+
+    // ───────── 모델용 뼈대: 뼈대가 없는 모델이라 부품 덩어리(섬)를 가까운 뼈에 붙여 직접 만듦 ─────────
+    // 좌표: 앞 +z, 위 +y, 로봇 왼쪽 +x (원본은 앞이 +x라 불러올 때 돌림). 단위 m, 키 1.8
+    const M = {
+      pelvis: V(0, 0.95, 0), spine: V(0, 1.08, -0.03), neck: V(0, 1.5, -0.02),
+      shoR: V(-0.2, 1.48, -0.11), elbR: V(-0.53, 1.48, -0.11), wriR: V(-0.84, 1.49, -0.11), tipR: V(-1.04, 1.49, -0.11),
+      shoL: V(0.2, 1.48, -0.11), elbL: V(0.53, 1.48, -0.11), wriL: V(0.84, 1.49, -0.11), tipL: V(1.04, 1.49, -0.11),
+      hipR: V(-0.15, 0.95, 0), kneR: V(-0.16, 0.62, 0), ankR: V(-0.16, 0.11, -0.02), toeR: V(-0.16, 0.04, 0.19),
+      hipL: V(0.15, 0.95, 0), kneL: V(0.16, 0.62, 0), ankL: V(0.16, 0.11, -0.02), toeL: V(0.16, 0.04, 0.19),
+    };
+    // [이름, 부모, 관절, 분류용 선분 시작, 끝, 반경, 원본 그룹]
+    const MB = [
+      ['pelvis', null, 'pelvis', V(0, 0.82, 0), V(0, 1.05, 0), 0.13, 'TL'],
+      ['spine', 'pelvis', 'spine', V(0, 1.05, -0.03), V(0, 1.45, -0.03), 0.17, 'T'],
+      ['head', 'spine', 'neck', V(0, 1.55, 0), V(0, 1.78, 0), 0.12, 'H'],
+      ...['R', 'L'].flatMap((S) => [
+        ['uArm' + S, 'spine', 'sho' + S, M['sho' + S], M['elb' + S], 0.07, 'A'],
+        ['fArm' + S, 'uArm' + S, 'elb' + S, M['elb' + S], M['wri' + S], 0.07, 'A'],
+        ['hand' + S, 'fArm' + S, 'wri' + S, M['wri' + S], M['tip' + S], 0.07, 'A'],
+        ['thigh' + S, 'pelvis', 'hip' + S, M['hip' + S], M['kne' + S], 0.1, 'L'],
+        ['shin' + S, 'thigh' + S, 'kne' + S, M['kne' + S], M['ank' + S], 0.09, 'L'],
+        ['foot' + S, 'shin' + S, 'ank' + S, M['ank' + S].clone().setZ(-0.12).setY(0.05), M['toe' + S], 0.08, 'L'],
+      ]),
+    ];
+    // 손가락: 손바닥이 아래(-y), 손가락은 팔 방향(±x), 엄지는 앞(+z) 쪽. 왼손 기준 좌표를 오른손은 x 반전
+    // [이름 끝, 마디 관절 x 위치들(손가락 뿌리 → 끝), z, 굽힘 각도(뿌리, 가운데, 끝)]
+    const FINGERS = [
+      ['i', [0.942, 0.978, 1.012, 1.045], -0.091, [0.12, 0.22, 0.15], 0.14],    // 검지
+      ['m', [0.942, 0.978, 1.012, 1.045], -0.109, [0.18, 0.3, 0.2], 0.03],   // 중지
+      ['r', [0.942, 0.978, 1.012, 1.045], -0.128, [0.26, 0.38, 0.25], -0.1],     // 약지
+      ['p', [0.942, 0.978, 1.012, 1.045], -0.148, [0.34, 0.45, 0.3], -0.24],    // 새끼
+    ];
+    const THUMB = { pts: [[0.865, 1.49, -0.08], [0.895, 1.492, -0.064], [0.917, 1.495, -0.047], [0.938, 1.497, -0.035]], curl: [0.05, 0.15, 0.2], spread: 0.35 };
+    const FINGER = {};   // 손가락 뼈 이름 → 굽힘 정보 (편 손 ↔ 주먹 사이를 'grip' 값으로 섞음)
+    const FIST = { i: [1.3, 1.5, 0.9], m: [1.35, 1.5, 0.9], r: [1.4, 1.5, 0.9], p: [1.45, 1.5, 0.9], t: [0.5, 0.7, 0.6] };
+    for (const S of ['R', 'L']) {
+      const sx = S === 'L' ? 1 : -1;
+      const chains = FINGERS.map(([k, xs, z, curl, spread]) => [k, xs.map((x) => V(x * sx, 1.488, z)), curl, spread, FIST[k], 0]);
+      chains.push(['t', THUMB.pts.map(([x, y, z]) => V(x * sx, y, z)), THUMB.curl, THUMB.spread, FIST.t, 0.1]);
+      for (const [k, pts, open, spread, fist, fistSpread] of chains) {
+        // 손가락 방향 × 아래 = 손바닥 쪽으로 말리는 회전축
+        const axis = pts[3].clone().sub(pts[0]).normalize().cross(V(0, -1, 0)).normalize();
+        for (let j = 0; j < 3; j++) {
+          const name = 'f' + S + k + j, joint = name;
+          M[joint] = pts[j];
+          MB.push([name, j ? 'f' + S + k + (j - 1) : 'hand' + S, joint, pts[j], pts[j + 1], 0.006, 'F' + S]);
+          // 뿌리 마디는 손바닥 평면에서 부채꼴로 벌림 (+면 엄지 쪽)
+          FINGER[name] = { axis, sx, open: open[j], fist: fist[j], spread: j ? 0 : spread, fistSpread: j ? 0 : fistSpread };
+        }
+      }
+    }
+    const MI = Object.fromEntries(MB.map((b, i) => [b[0], i]));
+    const mBones = MB.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
+    MB.forEach(([, parent, joint], i) => {
+      mBones[i].position.copy(M[joint]).sub(parent ? M[MB[MI[parent]][2]] : V(0, 0, 0));
+      if (parent) mBones[MI[parent]].add(mBones[i]);
+    });
+    // 손끝·발끝 위치 표시용 (방향 맞출 때 씀)
+    const tips = {};
+    for (const S of ['R', 'L']) {
+      for (const [bn, j, t] of [['hand' + S, 'wri' + S, 'tip' + S], ['foot' + S, 'ank' + S, 'toe' + S]]) {
+        const o = new THREE.Object3D(); o.position.copy(M[t]).sub(M[j]); mBones[MI[bn]].add(o); tips[t] = o;
+      }
+    }
+    mBones[0].updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(mBones);
+
+    const GROUP = { HeadGroup: 'H', TorsoGroup: 'T', ArmsGroup: 'A', LegsGroup: 'L' };
+    const _ab = new THREE.Vector3(), _ap = new THREE.Vector3();
+    function classify(p, g) {
+      let best = 0, bd = Infinity;
+      MB.forEach(([, , , a, b, r, grp], i) => {
+        if (grp[0] === 'F' ? g !== grp : (g && !grp.includes(g))) return;
+        _ab.subVectors(b, a); _ap.subVectors(p, a);
+        const t = THREE.MathUtils.clamp(_ap.dot(_ab) / _ab.lengthSq(), 0, 1);
+        const d = _ap.addScaledVector(_ab, -t).length() - r;
+        if (d < bd) { bd = d; best = i; }
+      });
+      return best;
+    }
+    function classifyHand(p, S) {
+      let best = MI['hand' + S], bd = Infinity;
+      MB.forEach(([name, , , a, b, r, grp], i) => {
+        if (name !== 'hand' + S && grp !== 'F' + S) return;
+        if (name === 'hand' + S) { a = M['wri' + S]; b = V((S === 'L' ? 1 : -1) * 0.925, 1.488, -0.115); r = 0.015; }
+        _ab.subVectors(b, a); _ap.subVectors(p, a);
+        const t = THREE.MathUtils.clamp(_ap.dot(_ab) / _ab.lengthSq(), 0, 1);
+        const d = _ap.addScaledVector(_ab, -t).length() - r;
+        if (d < bd) { bd = d; best = i; }
+      });
+      return best;
+    }
+    // 메시를 섬 단위로 나눠 뼈에 붙임 (부품째로 움직여 관절에서 찢어지지 않게)
+    const _p = new THREE.Vector3();
+    function rigMesh(mesh) {
+      let g = null; for (let o = mesh; o && !g; o = o.parent) g = GROUP[o.name] || null;
+      const geo = mesh.geometry, P = geo.attributes.position, n = P.count, I = geo.index;
+      const map = new Map(), wid = new Int32Array(n); let m = 0;
+      for (let i = 0; i < n; i++) {
+        const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4);
+        let id = map.get(k); if (id === undefined) { id = m++; map.set(k, id); } wid[i] = id;
+      }
+      const par = new Int32Array(m); for (let i = 0; i < m; i++) par[i] = i;
+      const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+      const tri = I ? I.count : n, vi = I ? (t) => I.getX(t) : (t) => t;
+      for (let t = 0; t < tri; t += 3) {
+        const a = find(wid[vi(t)]), b = find(wid[vi(t + 1)]);
+        if (a !== b) par[a] = b;
+        const c = find(wid[vi(t + 2)]), r = find(b);
+        if (c !== r) par[c] = r;
+      }
+      const sum = new Float64Array(m * 3), cnt = new Int32Array(m), root = new Int32Array(n);
+      for (let i = 0; i < n; i++) {
+        const r = root[i] = find(wid[i]);
+        _p.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld);
+        sum[r * 3] += _p.x; sum[r * 3 + 1] += _p.y; sum[r * 3 + 2] += _p.z; cnt[r]++;
+      }
+      const boneOf = new Int16Array(m).fill(-1), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        const r = root[i];
+        if (boneOf[r] < 0) {
+          _p.set(sum[r * 3], sum[r * 3 + 1], sum[r * 3 + 2]).divideScalar(cnt[r]);
+          let bi = classify(_p, g);
+          // 손에 붙은 부품은 손바닥/손가락 마디 중 가까운 쪽으로 다시 나눔
+          if (MB[bi][0].startsWith('hand')) bi = classifyHand(_p, MB[bi][0].slice(-1));
+          boneOf[r] = bi;
+        }
+        si[i * 4] = boneOf[r]; sw[i * 4] = 1;
+      }
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+      const sm = new THREE.SkinnedMesh(geo, mesh.material);
+      sm.position.copy(mesh.position); sm.quaternion.copy(mesh.quaternion); sm.scale.copy(mesh.scale);
+      sm.frustumCulled = false;
+      mesh.parent.add(sm); mesh.parent.remove(mesh);
+      sm.updateMatrixWorld(true);
+      sm.bind(skeleton, sm.matrixWorld);
+    }
+
+    // ───────── 기준 포즈를 모델 뼈대에 옮기기 ─────────
+    const wq = (o) => o.getWorldQuaternion(new THREE.Quaternion());
+    const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+    function setWorldQuat(bone, q) {
+      bone.quaternion.copy(wq(bone.parent).invert().multiply(q));
+      bone.updateMatrixWorld(true);
+    }
+    function aim(bone, to, dir) {
+      const cur = wp(to).sub(wp(bone)).normalize();
+      setWorldQuat(bone, new THREE.Quaternion().setFromUnitVectors(cur, dir).multiply(wq(bone)));
+    }
+    function poseModel() {
+      const B = (n) => mBones[MI[n]];
+      mBones.forEach((b) => b.quaternion.identity());   // 원래 자세에서 다시 시작
+      mBones[0].updateMatrixWorld(true);
+      setWorldQuat(B('pelvis'), refQ.pelvis);
+      setWorldQuat(B('spine'), refQ.spine);
+      setWorldQuat(B('head'), refQ.head);
+      B('head').scale.setScalar(0.9);       // 머리가 커 보여서 살짝 줄임
+      for (const S of ['R', 'L']) {
+        aim(B('uArm' + S), B('fArm' + S), refDir('sho' + S, 'elb' + S));
+        aim(B('fArm' + S), B('hand' + S), refDir('elb' + S, 'wri' + S));
+        aim(B('hand' + S), tips['tip' + S], refDir('wri' + S, 'tip' + S));
+        // 손목 비틀기: 손바닥 방향 = '아래'를 손 방향 축으로 palm 각도만큼 돌린 쪽 (0 아래, 180 위)
+        const hd = refDir('wri' + S, 'tip' + S), hand = B('hand' + S);
+        const base = Math.abs(hd.y) > 0.9 ? V(0, 0, -1) : V(0, -1, 0);
+        const want = base.projectOnPlane(hd).normalize().applyAxisAngle(hd, PP[S + '.palm'] * DEG);
+        const cur = V(0, -1, 0).applyQuaternion(wq(hand)).projectOnPlane(hd).normalize();
+        const tw = Math.atan2(hd.dot(cur.clone().cross(want)), cur.dot(want));
+        setWorldQuat(hand, new THREE.Quaternion().setFromAxisAngle(hd, tw).multiply(wq(hand)));
+        aim(B('thigh' + S), B('shin' + S), refDir('hip' + S, 'kne' + S));
+        aim(B('shin' + S), B('foot' + S), refDir('kne' + S, 'ank' + S));
+        setWorldQuat(B('foot' + S), refQ['foot' + S]);
+      }
+      // 손가락: 편 손(살짝 굽힘)과 주먹 사이를 grip(%)으로 섞음
+      for (const name in FINGER) {
+        const f = FINGER[name], g = PP[name[1] + '.grip'] / 100;
+        const q = new THREE.Quaternion().setFromAxisAngle(f.axis, f.open + (f.fist - f.open) * g);
+        const sp = f.spread + (f.fistSpread - f.spread) * g;
+        if (sp) q.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -f.sx * sp));
+        B(name).quaternion.copy(q);
+      }
+      mBones[0].updateMatrixWorld(true);
+    }
+
+    // 채도 빼기 셰이더 (입자·얼룩 질감은 뺌)
+    function desaturate(m) {
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader
+          // 채도 빼기: 텍스처 색을 밝기(명도)만 남긴 회색으로
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float dl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = vec3(0.08 + pow(dl, 0.9) * 0.85);   // 원래 명도 순서는 유지, 어두운 쪽만 살짝 끌어올려 대비 완화`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            totalEmissiveRadiance = vec3(dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722)));`);
+      };
+      m.customProgramCacheKey = () => 'desat';
+      m.needsUpdate = true;
+    }
+
+    // ───────── 모델 불러오기 ─────────
+    const robot = new THREE.Group();
+    const mirror = new THREE.Group();     // 좌우 반전용
+    mirror.add(robot);
+    const pivot = new THREE.Group();      // 마우스를 따라 살짝 기울어지는 받침 (타이틀 화면과 같은 방식)
+    pivot.position.copy(AIM);
+    mirror.position.sub(AIM);
+    pivot.add(mirror);
+    scene.add(pivot);
+    let model = null;
+    function applyView() {
+      robot.rotation.y = PP.yaw * DEG;
+      robot.position.y = REST ? 0 : PP.height;   // 공중에 떠 있는 높이
+      mirror.scale.x = PP.mirror ? -1 : 1;
+      resize();
+    }
+    // 포즈 값이 바뀔 때마다 기준 뼈대 → 모델 순서로 다시 계산
+    function repose() {
+      computeRef();
+      if (model && !REST) {
+        robot.remove(model);               // 모델 자체 좌표에서 계산하도록 잠시 떼어냄
+        model.updateMatrixWorld(true);
+        poseModel();
+        robot.add(model);
+        scheduleMarks();
+      }
+      applyView();
+    }
+    applyView();
+
+    new GLTFLoader().load('sci-fi_humanoid_robot.glb', (gltf) => {
+      const root = gltf.scene;
+      // 원본은 앞이 +x라서 앞을 +z로 돌림
+      root.children[0].quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -Math.PI / 2));
+      root.updateMatrixWorld(true);
+      // 색 통일: 텍스처 색은 셰이더에서 회색으로 바꾸고, 광택은 하나로 맞춤
+      const seen = new Set(), meshes = [];
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        meshes.push(o);
+        for (const m of [].concat(o.material)) {
+          if (seen.has(m)) continue; seen.add(m);
+          m.metalness = 0.8; m.roughness = 0.48;   // 금속 질감 (광택 살짝 줄임)
+          desaturate(m);
+        }
+      });
+      meshes.forEach(rigMesh);
+      root.add(mBones[0]);
+      root.updateMatrixWorld(true);
+      robot.scale.setScalar(35 / 1.8);     // 키 1.8m → 화면 맞춤 35
+      robot.add(root);
+      model = root;
+      repose();
+      if (EDIT) updateSides();
+      statusEl.textContent = 'UNIT ONLINE';
+      window.__m = { root, mBones, camera };
+    }, (e) => {
+      if (e.total) statusEl.textContent = 'LOADING UNIT DATA ' + Math.round(e.loaded / e.total * 100) + '%';
+    });
+
+    // ───────── 포즈 조절 패널 (?edit) ─────────
+    const SPEC = [
+      ['body', '몸통 · 머리', [
+        ['lean', '골반 숙이기', -90, 90], ['chest', '가슴 숙이기', -90, 90], ['twist', '가슴 비틀기', -90, 90],
+        ['sideTilt', '가슴 옆으로 기울이기', -60, 60], ['headNod', '고개 숙이기', -80, 80],
+        ['headTurn', '고개 돌리기', -90, 90], ['headTilt', '고개 갸웃', -60, 60]]],
+      ...['R', 'L'].flatMap((S) => [
+        ['arm' + S, (S === 'R' ? '오른팔' : '왼팔') + ' (' + S + ')', [
+          [S + '.uA', '위팔 앞뒤 (0 아래 · 90 앞 · -90 뒤)', -180, 180], [S + '.uB', '위팔 옆으로 벌림', -30, 120],
+          [S + '.fA', '아래팔 앞뒤', -180, 180], [S + '.fB', '아래팔 옆으로', -60, 120],
+          [S + '.hA', '손 앞뒤', -180, 180], [S + '.hB', '손 옆으로', -60, 120],
+          [S + '.palm', '손바닥 방향 (0 아래 · 180 위)', -180, 180], [S + '.grip', '주먹 쥐기 %', 0, 100]]],
+        ['leg' + S, (S === 'R' ? '오른다리' : '왼다리') + ' (' + S + ')', [
+          [S + '.fwd', '허벅지 앞뒤 (0 아래 · 90 앞)', -90, 160], [S + '.out', '허벅지 옆으로', -45, 90],
+          [S + '.twist', '허벅지 비틀기', -90, 90], [S + '.knee', '무릎 굽힘', 0, 160], [S + '.foot', '발끝 내리기', -60, 90]]],
+      ]),
+      ['cam', '카메라 · 구도', [
+        ['camTilt', '카메라 높이 (- 아래에서 올려다봄)', -80, 40], ['yaw', '로봇 방향 돌리기', -180, 180],
+        ['zoom', '확대 %', 40, 200], ['height', '로봇 위아래 위치', -20, 20, 0.5], ['mirror', '좌우 반전 (0 / 1)', 0, 1]]],
+    ];
+    const heads = {};
+    // 팔·다리가 지금 화면 왼쪽/오른쪽 중 어디 있는지 패널 제목에 표시
+    function updateSides() {
+      const B = (n) => mBones[MI[n]];
+      const sx = (n) => B(n).getWorldPosition(new THREE.Vector3()).project(camera).x;
+      for (const part of ['arm', 'leg']) {
+        const bn = part === 'arm' ? 'uArm' : 'thigh';
+        const rLeft = sx(bn + 'R') < sx(bn + 'L');
+        heads[part + 'R'].textContent = rLeft ? '지금 화면 왼쪽' : '지금 화면 오른쪽';
+        heads[part + 'L'].textContent = rLeft ? '지금 화면 오른쪽' : '지금 화면 왼쪽';
+      }
+    }
+    function buildPanel() {
+      const panel = document.createElement('aside');
+      panel.id = 'pose-panel';
+      panel.innerHTML = '<div class="pp-head"><b>포즈 조절</b><span>값은 이 브라우저에 자동 저장</span></div>';
+      const inputs = {};
+      let pending = false;
+      const schedule = () => {
+        if (pending) return; pending = true;
+        requestAnimationFrame(() => { pending = false; repose(); if (model) updateSides(); });
+      };
+      for (const [id, title, rows] of SPEC) {
+        const box = document.createElement('details'); box.open = id === 'body' || id === 'cam' || id.startsWith('arm');
+        const sum = document.createElement('summary'); sum.textContent = title + ' ';
+        const side = document.createElement('em'); sum.appendChild(side); heads[id] = side;
+        box.appendChild(sum);
+        for (const [key, label, min, max, step] of rows) {
+          const row = document.createElement('label'); row.className = 'pp-row';
+          const name = document.createElement('span'); name.textContent = label;
+          const val = document.createElement('output');
+          const inp = document.createElement('input');
+          Object.assign(inp, { type: 'range', min, max, step: step || 1, value: PP[key] });
+          val.textContent = PP[key];
+          inp.addEventListener('input', () => {
+            PP[key] = +inp.value; val.textContent = inp.value;
+            localStorage.setItem(SAVE_KEY, JSON.stringify(PP));
+            schedule();
+          });
+          inputs[key] = [inp, val];
+          row.append(name, val, inp); box.appendChild(row);
+        }
+        panel.appendChild(box);
+      }
+      const bar = document.createElement('div'); bar.className = 'pp-bar';
+      const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = '값 복사';
+      const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '처음 값으로';
+      const note = document.createElement('span');
+      const text = document.createElement('textarea'); text.readOnly = true; text.rows = 3;
+      copy.addEventListener('click', async () => {
+        text.value = JSON.stringify(PP);
+        try { await navigator.clipboard.writeText(text.value); note.textContent = '복사됨 — 채팅에 붙여넣어 주세요'; }
+        catch { text.select(); note.textContent = '아래 글자를 직접 복사해 주세요'; }
+      });
+      reset.addEventListener('click', () => {
+        Object.assign(PP, DEFAULT_POSE); localStorage.removeItem(SAVE_KEY);
+        for (const k in inputs) { inputs[k][0].value = PP[k]; inputs[k][1].textContent = PP[k]; }
+        schedule(); note.textContent = '처음 값으로 되돌림';
+      });
+      bar.append(copy, reset, note);
+      panel.append(bar, text);
+      document.body.appendChild(panel);
+    }
+    if (EDIT) buildPanel();
+
+    // ───────── 바운딩박스 · 인출선 ─────────
+    // bones = 묶을 부위의 뼈, pick = 그 안에서 원래 자세 좌표로 더 좁힐 조건, label = 인출선 끝 위치 (가리킨 점 기준 px)
+    const PARTS = [
+      { id: '01', kr: '심장', title: 'REACTOR CORE', tag: 'POWER', zoom: 5, desc: '가슴 안쪽에 자리한 소형 융합로. 전신 구동부에 끊김 없이 동력을 보낸다.', data: [['CLASS', 'MICRO FUSION'], ['OUTPUT', '42 KW'], ['INTEGRITY', '91 %']],  bones: (n) => n === 'spine', pick: (p) => p.distanceTo(V(0.05, 1.32, 0.05)) < 0.08, label: [280, 40], trim: 0 },
+      { id: '02', kr: '안구', title: 'OPTIC SENSOR', tag: 'SENSOR', zoom: 7, desc: '가시광·적외선·열을 한 번에 읽는 다중 스펙트럼 광학 센서. 어둠 속에서도 표적을 잡는다.', data: [['CLASS', 'MULTI-SPECTRAL'], ['RANGE', '1.2 KM'], ['INTEGRITY', '100 %']],  bones: (n) => n === 'head', pick: (p) => p.z > 0.045 && p.y > 1.62 && p.y < 1.71, label: [240, 60], noBox: true },
+      { id: '03', kr: '팔', title: 'ARM ASSEMBLY', tag: 'SERVO', zoom: 4.4, focusBones: /^fArmR$/ /* 팔꿈치 = 아래팔 뼈 시작점 */, desc: '정밀 조작과 근접 전투를 함께 하는 고출력 서보 팔. 손가락마다 따로 힘을 조절한다.', data: [['CLASS', 'HEAVY SERVO'], ['GRIP', '380 KGF'], ['INTEGRITY', '88 %']],  bones: (n) => /^(uArmR|fArmR|handR|fR)/.test(n), label: [-200, -70] },
+      { id: '04', kr: '다리', title: 'LEG ACTUATOR', tag: 'DRIVE', zoom: 3.2, focusBones: /^shinR$/ /* 무릎 = 정강이 뼈 시작점 */, desc: '도약과 고속 이동을 맡는 유압 구동부. 착지 충격을 흡수해 다음 동작으로 바로 잇는다.', data: [['CLASS', 'HYDRAULIC'], ['JUMP', '6.5 M'], ['INTEGRITY', '94 %']],  bones: (n) => /^(thighR|shinR|footR)$/.test(n), label: [-210, -75] },   // 글자는 박스 왼쪽 위
+      { id: '05', kr: '전뇌', title: 'HEAD UNIT', tag: 'NEURAL', zoom: 4.2, desc: '판단·기억·통신을 처리하는 전뇌 연산 유닛. 전신의 모든 임플란트를 하나로 묶어 제어한다.', data: [['CLASS', 'NEURAL CORE'], ['LATENCY', '0.4 MS'], ['INTEGRITY', '97 %']],     bones: (n) => n === 'head', pick: (p) => p.y > 1.66 && p.z > -0.04, label: [210, 10], trim: 0.05 },   // 이마 쪽
+    ];
+    const NS = 'http://www.w3.org/2000/svg';
+    const overlay = document.getElementById('overlay');
+    const el = (tag, cls, parent) => { const e = document.createElementNS(NS, tag); if (cls) e.setAttribute('class', cls); parent.appendChild(e); return e; };
+    const marks = [];
+    let marksTimer = 0;
+    function scheduleMarks() {          // 패널로 포즈를 바꾸는 동안에는 손을 멈춘 뒤 한 번만 다시 계산
+      clearTimeout(marksTimer);
+      marksTimer = setTimeout(buildMarks, marks.length ? 250 : 0);
+    }
+    function buildMarks() {
+      if (!model) return;
+      for (const m of marks) m.dom.g.remove();
+      marks.length = 0;
+      model.updateMatrixWorld(true);
+      const toModel = new THREE.Matrix4().copy(model.matrixWorld).invert();
+      const meshes = []; model.traverse((o) => o.isSkinnedMesh && meshes.push(o));
+      const v = new THREE.Vector3(), rest = new THREE.Vector3();
+      for (const part of PARTS) {
+        const ids = new Set(mBones.map((b, i) => part.bones(b.name) ? i : -1).filter((i) => i >= 0));
+        const box = new THREE.Box3(), anchor = new THREE.Vector3(), pts = []; let n = 0;
+        for (const sm of meshes) {
+          const P = sm.geometry.attributes.position, SI = sm.geometry.attributes.skinIndex;
+          const m = new THREE.Matrix4().multiplyMatrices(toModel, sm.matrixWorld);
+          const step = Math.max(1, Math.floor(P.count / 20000));
+          for (let i = 0; i < P.count; i += step) {
+            if (!ids.has(SI.getX(i))) continue;
+            if (part.pick && !part.pick(rest.fromBufferAttribute(P, i).applyMatrix4(sm.bindMatrix))) continue;
+            sm.getVertexPosition(i, v).applyMatrix4(m);   // 포즈가 적용된 위치 (모델 좌표)
+            box.expandByPoint(v); anchor.add(v); n++; pts.push(v.clone());
+          }
+        }
+        if (!n) continue;
+        anchor.divideScalar(n);
+        // 화면 박스는 부위 표면 점들로 계산 (3D 상자 모서리를 쓰면 화면에서 너무 크게 잡힘)
+        const corners = pts.filter((_, i) => i % Math.ceil(pts.length / 400) === 0);
+        const size = box.getSize(new THREE.Vector3()).multiplyScalar(100);   // 모델 단위 m → cm
+        const g = el('g', null, overlay);
+        const dom = { g, box: el('rect', 'box', g), ticks: el('path', 'tick', g), lead: el('polyline', 'line', g),
+          dot: el('circle', 'dot', g), label: el('text', 'label', g), sub: el('text', 'sub', g) };
+        dom.hit = el('rect', 'hit', g);   // 라벨 글자 자리를 누르면 그 부위로 확대
+        dom.hit.addEventListener('click', (e) => { e.stopPropagation(); focusPart(marks.indexOf(marks.find((m) => m.dom === dom))); });
+        dom.hit.addEventListener('pointerenter', () => g.classList.add('hover'));
+        dom.hit.addEventListener('pointerleave', () => g.classList.remove('hover'));
+        for (const k of ['box', 'ticks', 'lead']) {
+          dom[k].setAttribute('pathLength', 1); dom[k].setAttribute('stroke-dasharray', '1 2'); dom[k].setAttribute('stroke-dashoffset', 1);
+        }
+        const text = { label: `${part.id} — ${part.kr}  ${part.title}`, sub: `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} CM` };
+        marks.push({ part, anchor, corners, dom, text, i: marks.length });
+      }
+      drawT0 = performance.now();
+    }
+
+    // 그리는 순서(ms): 점 → 인출선 → 글자 타이핑 → 박스 → 꺾쇠 (타이틀 화면과 같음)
+    const DRAW_STEPS = { dot: [0, 140], lead: [80, 520], label: [460, 820], sub: [640, 900], box: [300, 1000], ticks: [900, 1150] };
+    const DRAW_STAGGER = 160;
+    const BOX_TRIM = 0.25;   // 박스 크기: 클수록 작아짐 (0이면 부위 전체)
+    let drawT0 = 0;
+    const penEase = (t) => 1 - Math.pow(1 - t, 2.2);
+    // 지우기: 마지막 표시부터 차례로, 그린 순서를 거꾸로 감음
+    const ERASE_MS = 420, ERASE_STAGGER = 70;
+    let eraseT0 = 0;
+    const eraseOf = (m, now) => {
+      if (!eraseT0) return 1;   // 확대 중에는 고른 부위의 박스·점도 함께 지움
+      const t = now - eraseT0 - (marks.length - 1 - m.i) * ERASE_STAGGER;
+      return 1 - penEase(Math.min(1, Math.max(0, t / ERASE_MS)));
+    };
+    const prog = (m, part, now) => {
+      const [a, b] = DRAW_STEPS[part], t = now - drawT0 - m.i * DRAW_STAGGER;
+      return penEase(Math.min(1, Math.max(0, (t - a) / (b - a)))) * eraseOf(m, now);
+    };
+    const typed = (str, p) => str.slice(0, Math.round(str.length * p));
+    const tmpV = new THREE.Vector3();
+    const toScreen = (p) => { tmpV.copy(p); model.localToWorld(tmpV).project(camera); return [(tmpV.x + 1) / 2 * innerWidth, (1 - tmpV.y) / 2 * innerHeight]; };
+    function drawMarks(now) {
+      for (const m of marks) {
+        const { part, anchor, corners, dom } = m;
+        dom.dot.setAttribute('r', 2 * prog(m, 'dot', now));
+        for (const k of ['lead', 'box', 'ticks']) dom[k].setAttribute('stroke-dashoffset', 1 - prog(m, k, now));
+        dom.label.textContent = typed(m.text.label, prog(m, 'label', now));
+        dom.sub.textContent = typed(m.text.sub, prog(m, 'sub', now));
+        // 박스는 부위 전체가 아니라 가운데 부분만 (화면 좌표의 하위·상위 25%는 잘라 냄)
+        const xs = [], ys = [];
+        for (const c of corners) { const [x, y] = toScreen(c); xs.push(x); ys.push(y); }
+        xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+        const q = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(arr.length * f))];
+        const tr = part.trim ?? BOX_TRIM;
+        const x0 = q(xs, tr), x1 = q(xs, 1 - tr), y0 = q(ys, tr), y1 = q(ys, 1 - tr);
+        dom.box.style.display = dom.ticks.style.display = part.noBox ? 'none' : '';
+        dom.box.setAttribute('x', x0); dom.box.setAttribute('y', y0);
+        dom.box.setAttribute('width', x1 - x0); dom.box.setAttribute('height', y1 - y0);
+        const t = 8;
+        dom.ticks.setAttribute('d', `M${x0},${y0 + t}V${y0}H${x0 + t} M${x1 - t},${y0}H${x1}V${y0 + t} M${x1},${y1 - t}V${y1}H${x1 - t} M${x0 + t},${y1}H${x0}V${y1 - t}`);
+        // 인출선 시작점: 박스가 있으면 그린 박스의 가운데, 없으면 부위 중심
+        const [ax, ay] = part.noBox ? toScreen(anchor) : [(x0 + x1) / 2, (y0 + y1) / 2];
+        const dir = Math.sign(part.label[0]) || 1;
+        const lx = ax + part.label[0], ly = ay + part.label[1], ex = lx - 150 * dir;
+        dom.lead.setAttribute('points', `${ax},${ay} ${ex},${ly} ${lx},${ly}`);
+        dom.dot.setAttribute('cx', ax); dom.dot.setAttribute('cy', ay);
+        const tx = dir > 0 ? ex + 4 : lx + 4;
+        dom.label.setAttribute('x', tx); dom.label.setAttribute('y', ly - 6);
+        dom.sub.setAttribute('x', tx); dom.sub.setAttribute('y', ly + 13);
+        dom.hit.setAttribute('x', tx - 6); dom.hit.setAttribute('y', ly - 22);
+        dom.hit.setAttribute('width', focusIdx < 0 && dom.label.textContent ? 240 : 0); dom.hit.setAttribute('height', 42);
+        // 확대 중인 부위: 인출선·글자는 감추고 박스만 남김
+        const sel = m.i === focusIdx;
+        for (const k of ['lead', 'label', 'sub']) dom[k].style.visibility = sel ? 'hidden' : '';
+      }
+    }
+
+    // ───────── 마우스를 따라 살짝 기울이기 (타이틀 화면과 같은 값) ─────────
+    const MAX_TILT = 3 * DEG, EASE = 0.06, EASE_RETURN = 0.025;
+    const tilt = { x: 0, y: 0 };
+    let inside = true;
+    addEventListener('pointermove', (e) => {
+      if (e.target.closest && e.target.closest('#pose-panel')) return;   // 패널 조작 중에는 움직이지 않음
+      inside = true;
+      tilt.y = ((e.clientX / innerWidth) * 2 - 1) * MAX_TILT;
+      tilt.x = ((e.clientY / innerHeight) * 2 - 1) * MAX_TILT;
+    });
+    document.addEventListener('pointerleave', () => { inside = false; tilt.x = 0; tilt.y = 0; });
+
+    // ───────── 부위 확대 (인출선 글자를 누르면) ─────────
+    let focusIdx = -1;
+    const VIEW_TARGET = [0.36, 0.52];          // 확대한 부위가 놓일 화면 위치 (오른쪽은 설명판 자리)
+    const view = { from: [0, 0, 1], to: [0, 0, 1], cur: [0, 0, 1], t0: 0, dur: 900 };   // 보이는 창: [x, y, 너비] (화면 비율)
+    const easeIO = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+    function applyViewOffset() {
+      const [x, y, w] = view.cur, W = innerWidth, H = innerHeight;
+      if (Math.abs(w - 1) < 1e-4 && Math.abs(x) < 1e-4 && Math.abs(y) < 1e-4) { if (camera.view && camera.view.enabled) { camera.clearViewOffset(); } return; }
+      camera.setViewOffset(W, H, x * W, y * H, w * W, w * H);
+    }
+    function tweenView(to) { view.from = view.cur.slice(); view.to = to; view.t0 = performance.now(); }
+    function stepView(now) {
+      const k = easeIO(Math.min(1, (now - view.t0) / view.dur));
+      view.cur = view.from.map((a, j) => a + (view.to[j] - a) * k);
+      applyViewOffset();
+    }
+    function baseBox(m) {   // 확대하지 않은 화면에서 그 부위가 차지하는 자리 (화면 비율)
+      const saved = camera.view && camera.view.enabled ? { ...camera.view } : null;
+      camera.clearViewOffset();
+      let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+      for (const c of m.corners) { const [x, y] = toScreen(c); x0 = Math.min(x0, x / innerWidth); x1 = Math.max(x1, x / innerWidth); y0 = Math.min(y0, y / innerHeight); y1 = Math.max(y1, y / innerHeight); }
+      let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      if (m.part.focusBones) {   // 확대 중심을 정한 뼈 위치로
+        const p = new THREE.Vector3(), sum = new THREE.Vector3(); let n = 0;
+        for (const bn of mBones) if (m.part.focusBones.test(bn.name)) { sum.add(bn.getWorldPosition(p)); n++; }
+        if (n) { sum.divideScalar(n).project(camera); cx = (sum.x + 1) / 2; cy = (1 - sum.y) / 2; }
+      }
+      if (saved) camera.setViewOffset(saved.fullWidth, saved.fullHeight, saved.offsetX, saved.offsetY, saved.width, saved.height);
+      return { cx, cy, w: x1 - x0, h: y1 - y0 };
+    }
+    const scrambleSet = (kr) => kr ? '가나다라마바사아자차카타파하전뇌안구심장' : 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789#/%';
+    const typers = new Map();
+    function typeIn(el, text, delay, dur, kr = false) {   // 작전 지도처럼: 다른 글자로 깜빡이다 자리잡음
+      const t0 = performance.now() + delay, chars = [...text], set = scrambleSet(kr);
+      typers.set(el, (now) => {
+        const k = Math.min(1, Math.max(0, (now - t0) / dur)), shown = Math.floor(chars.length * k);
+        let out = chars.slice(0, shown).join('');
+        if (k > 0 && shown < chars.length) out += chars[shown] === ' ' ? ' ' : set[Math.floor(Math.random() * set.length)];
+        el.textContent = out;
+        return k >= 1;
+      });
+    }
+    function stepTypers(now) { for (const [el, f] of typers) if (f(now)) typers.delete(el); }
+    const $ = (id) => document.getElementById(id);
+    function fillPanel(m) {
+      const P = m.part, size = m.text.sub;
+      $('fp-idx').textContent = P.id;
+      typeIn($('fp-kr'), P.kr, 150, 700, true);
+      typeIn($('fp-en'), `IMPLANT ${P.id} · ${P.title}`, 300, 700);
+      const numEl = $('fp-num'), nt0 = performance.now() + 250;
+      typers.set(numEl, (now) => { const k = (now - nt0) / 600; numEl.textContent = k < 0 ? '' : k < 1 ? String(Math.floor(Math.random() * 90 + 10)) : P.id; return k >= 1; });
+      typeIn($('fp-tag2'), P.tag, 350, 400);
+      typeIn($('fp-desc'), P.desc, 500, 900, true);
+      [...$('fp-list').children].forEach((li, j) => li.firstChild.setAttribute('aria-current', j === m.i));
+    }
+    function buildList() {
+      const ol = $('fp-list'); ol.innerHTML = '';
+      for (const m of marks) {
+        const li = document.createElement('li');
+        li.innerHTML = `<button type="button"><span class="n">${m.part.id}</span>${m.part.kr}<small>${m.part.title}</small></button>`;
+        li.firstChild.addEventListener('click', () => focusPart(m.i));
+        ol.appendChild(li);
+      }
+    }
+    function focusPart(i) {
+      const m = marks[i]; if (!m || i === focusIdx) return;
+      if (focusIdx < 0) eraseT0 = performance.now();       // 다른 인출선은 거꾸로 지움
+      focusIdx = i;
+      if ($('fp-list').children.length !== marks.length) buildList();
+      const b = baseBox(m);
+      // 부위가 왼쪽 메뉴와 오른쪽 설명판 사이 가운데에 오도록
+      const W = innerWidth, left = $('loadout').getBoundingClientRect().right, right = $('focus-panel').getBoundingClientRect().left;
+      const gap = Math.max(200, right - left);
+      VIEW_TARGET[0] = (left + right) / 2 / W;
+      const Z = m.part.zoom;   // 부위마다 정한 배율 (부위 일부만 보여도 됨)
+      const w = 1 / Z;
+      tweenView([b.cx - VIEW_TARGET[0] * w, b.cy - VIEW_TARGET[1] * w, w]);
+      $('blur').style.setProperty('--fx', VIEW_TARGET[0] * 100 + '%');
+      document.body.classList.add('focus');
+      fillPanel(m);
+    }
+    function unfocus(redraw = true) {
+      if (focusIdx < 0) return;
+      focusIdx = -1;
+      document.body.classList.remove('focus');
+      tweenView([0, 0, 1]);
+      if (redraw && unitShown) { eraseT0 = 0; drawT0 = performance.now() + 300; }   // 돌아오면 인출선을 다시 그림
+    }
+    // 메뉴 아래쪽 선 위치를 CSS로 넘김 (설명판 세로 가운데 맞춤용)
+    const setNavB = () => document.documentElement.style.setProperty('--nav-b', document.querySelector('nav').getBoundingClientRect().bottom + 'px');
+    setNavB(); addEventListener('resize', setNavB); document.fonts.ready.then(setNavB);
+    $('blur').addEventListener('click', () => unfocus());
+    $('fp-back').addEventListener('click', () => unfocus());
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') unfocus(); });
+    {
+      const bl = $('blur');
+      bl.style.setProperty('--fx', VIEW_TARGET[0] * 100 + '%'); bl.style.setProperty('--fy', VIEW_TARGET[1] * 100 + '%');
+    }
+
+    // 임플란트 탭: 모델과 표시를 보이고 인출선을 처음부터 다시 그림 / 다른 탭: 모두 숨김
+    // 다른 탭: 인출선을 거꾸로 지우고 모델은 서서히 사라짐
+    let unitShown = true;
+    const stage = document.getElementById('stage');
+    function showUnit(on) {
+      if (!on) unfocus(false);
+      unitShown = on;
+      if (on) {
+        stage.classList.remove('gone'); overlay.style.display = '';
+        if (eraseT0 || !marks.length) drawT0 = performance.now();   // 지운 뒤 돌아오면 처음부터 다시 그림
+        eraseT0 = 0;
+      } else if (!eraseT0) { eraseT0 = performance.now(); stage.classList.add('gone'); }
+    }
+
+    // ───────── 왼쪽 메뉴 (작전 페이지와 같은 동작) ─────────
+    {
+      const svg = (d) => `<svg viewBox="0 0 18 18" aria-hidden="true">${d}</svg>`;
+      const ITEMS = [
+        { id: 'implant', kr: '임플란트', icon: svg('<rect x="5" y="5" width="8" height="8"/><path d="M7 2v3M11 2v3M7 13v3M11 13v3M2 7h3M2 11h3M13 7h3M13 11h3"/>') },
+        { id: 'gear',    kr: '장비',     icon: svg('<path d="M9 2 15 4.5v4.5c0 3.5-2.6 5.8-6 7-3.4-1.2-6-3.5-6-7V4.5z"/><path d="M6.5 9 8.4 11 11.8 7"/>') },
+        { id: 'inventory', kr: '인벤토리', icon: svg('<rect x="2.5" y="2.5" width="5.5" height="5.5"/><rect x="10" y="2.5" width="5.5" height="5.5"/><rect x="2.5" y="10" width="5.5" height="5.5"/><rect x="10" y="10" width="5.5" height="5.5"/>') },
+        { id: 'profile', kr: '프로필',   icon: svg('<circle cx="9" cy="6.5" r="3"/><path d="M3 16c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/>') },
+      ];
+      const list = document.getElementById('loadout-list');
+      const bar = document.createElement('div'); bar.className = 'bar'; list.appendChild(bar);
+      let selected = -1, hover = -1;
+      function moveBar() {
+        const i = hover >= 0 ? hover : selected;   // 메뉴 위에 올렸을 때만 따라가고, 아니면 선택된 항목
+        ITEMS.forEach((it, k) => it.btn.classList.toggle('on', k === i));
+        if (i < 0) { bar.style.opacity = 0; return; }
+        bar.style.transform = `translateY(${ITEMS[i].btn.parentNode.offsetTop}px)`; bar.style.opacity = 1;
+      }
+      function select(i) {
+        selected = i;
+        ITEMS.forEach((it, k) => it.btn.setAttribute('aria-pressed', k === i));
+        history.replaceState(null, '', location.pathname + location.search + '#' + ITEMS[i].id);
+        moveBar();
+        showUnit(ITEMS[i].id === 'implant');   // 모델·인출선은 임플란트 탭에서만
+      }
+      ITEMS.forEach((it, i) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<button type="button" aria-pressed="false">${it.icon}<span>${it.kr}</span></button>`;
+        list.appendChild(li); it.btn = li.firstChild;
+        it.btn.addEventListener('click', () => { if (selected !== i) select(i); else if (it.id === 'implant') unfocus(); });   // 임플란트 다시 누르면 전체 화면으로
+        it.btn.addEventListener('pointerenter', () => { hover = i; moveBar(); });
+      });
+      list.addEventListener('pointerleave', () => { hover = -1; moveBar(); });
+      const start = ITEMS.findIndex((it) => '#' + it.id === location.hash);
+      select(start < 0 ? 0 : start);
+    }
+
+    // ───────── 그리기 ─────────
+    function frame(now) {
+      const k = inside ? EASE : EASE_RETURN;
+      pivot.rotation.x += (tilt.x - pivot.rotation.x) * k;
+      pivot.rotation.y += (tilt.y - pivot.rotation.y) * k;
+      stepView(now);
+      stepTypers(now);
+      renderer.render(scene, camera);
+      if (model && overlay.style.display !== 'none') {
+        drawMarks(now);
+        if (!unitShown && now - eraseT0 > ERASE_MS + marks.length * ERASE_STAGGER) overlay.style.display = 'none';
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apocalipsis — 작전</title>
+  <style>
+    @font-face {
+      font-family: 'SlowGothic';
+      src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2304-01@1.0/neurimboGothicRegular.woff2') format('woff2');
+      font-weight: normal;
+      font-display: swap;
+    }
+    @font-face { font-family: 'Healzone'; src: url('fonts/healzone-by-thUg-inc.ttf') format('truetype'); font-display: block; }
+
+    /* 메인(app.html)과 같은 바탕·글꼴·여백 */
+    :root { --bg: #e2e2e2; --ink: #111; --mute: #555; --line: #111; --red: #DE4421; --pad: 5vw; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); }
+    body {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em;
+      opacity: 0; transition: opacity 0.6s ease;
+    }
+    body.ready { opacity: 1; }
+    button { font: inherit; letter-spacing: inherit; cursor: pointer; color: inherit; }
+
+    /* ── 최상단 + 내비게이션 (app.html과 동일) ── */
+    .top, nav, #theatre { position: relative; z-index: 3; }
+    .top { display: flex; align-items: center; justify-content: space-between; padding: 28px var(--pad) 24px; }
+    .brand {
+      font-family: 'Healzone', serif; font-weight: normal; letter-spacing: 0; color: var(--ink);
+      font-size: 26px; line-height: 0.44; height: 1em; text-decoration: none; white-space: nowrap;
+    }
+    .user { display: flex; align-items: center; gap: 16px; font-size: 11px; }
+    .user .label { color: var(--mute); }
+    .user button {
+      font-size: 10px; padding: 6px 12px; background: transparent; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 0; transition: background 0.2s, color 0.2s;
+    }
+    .user button:hover { background: var(--ink); color: var(--bg); }
+    nav { margin: 0 var(--pad); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; }
+    nav a {
+      position: relative; display: block; padding: 13px 28px 12px 0; margin-right: 28px;
+      font-size: 11px; color: var(--mute); text-decoration: none; transition: color 0.2s;
+    }
+    nav a .no { color: #999; margin-right: 8px; }
+    nav a:hover, nav a[aria-current="page"] { color: var(--ink); }
+    nav a::after {
+      content: ''; position: absolute; left: 0; right: 28px; bottom: -1px; height: 2px; background: var(--ink);
+      transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    nav a:hover::after, nav a[aria-current="page"]::after { transform: scaleX(1); }
+
+    /* ── 구(지구) 캔버스: 화면 전체, 머리글 뒤 ── */
+    #globe { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+    /* 머리글 뒤로 지나가는 선을 바탕색으로 덮음 */
+    #topfade { position: fixed; left: 0; right: 0; top: 0; height: 128px; z-index: 1; pointer-events: none; background: linear-gradient(var(--bg) 78%, rgba(226,226,226,0)); }
+    #labels { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+
+    /* ── 왼쪽: 작전 지역 목록 ── */
+    #theatre { margin: 28px var(--pad) 0; width: 230px; padding: 12px 20px 14px 0; transition: opacity 0.45s, transform 0.55s cubic-bezier(.2,.8,.2,1); }
+    body.plan #theatre { opacity: 0; transform: translateX(-40px); pointer-events: none; } /* 작전 계획: 왼쪽 메뉴 사라짐 */
+    .eyebrow { font-size: 9px; color: var(--mute); letter-spacing: 0.18em; }
+    #theatre h2 { margin: 8px 0 18px; font-family: 'SlowGothic', sans-serif; font-size: 20px; font-weight: normal; letter-spacing: 0.06em; }
+    #theatre ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; position: relative; }
+    /* 검은 막대: 마우스를 올린 항목(없으면 선택된 항목) 자리로 미끄러져 이동 */
+    #theatre .bar { position: absolute; left: -10px; top: 0; width: 172px; height: 32px; background: var(--ink); opacity: 0; pointer-events: none;
+      transition: transform 0.32s cubic-bezier(.2,.8,.2,1), opacity 0.2s; }
+    #theatre li { position: relative; z-index: 1; }
+    /* 지역 버튼: 선 아이콘 + 이름, 고르면 검은 막대에 흰 글자 */
+    #theatre li button {
+      display: flex; align-items: center; gap: 14px; width: 172px; height: 32px; margin-left: -10px; padding: 0 10px; text-align: left;
+      background: transparent; border: none; border-radius: 0; font-size: 12px; font-weight: 500; color: var(--ink);
+      position: relative; transition: color 0.2s;
+    }
+    #theatre li button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+    #theatre li button:focus, #theatre li button:focus-visible { outline: none; } /* 누른 뒤 생기는 파란 테두리 없앰 */
+    #theatre li button[aria-pressed="true"] { font-weight: 600; }
+    #theatre li button.on { color: #fff; } /* 막대가 올라간 항목은 흰 글자 */
+
+    /* ── 지도 위 지역 라벨 (구 위 지점에 붙어서 움직임) ── */
+    .mk {
+      position: absolute; left: 0; top: 0; pointer-events: auto; background: none; border: none; padding: 0 0 0 12px;
+      display: grid; gap: 1px; text-align: left; white-space: nowrap; opacity: 0; transition: opacity 0.6s;
+    }
+    .mk::before { content: ''; position: absolute; left: 0; top: 50%; width: 8px; height: 1px; background: var(--ink); }
+    .mk .no { font-size: 8px; color: #777; letter-spacing: 0.2em; }
+    .mk .kr { font-size: 13px; letter-spacing: 0.04em; }
+    .mk .en { font-size: 8px; color: var(--mute); letter-spacing: 0.16em; }
+    .mk.sel .kr { font-weight: 600; }
+    .mk.sel .no { color: var(--red); }
+
+
+    /* ── 왼쪽 아래: 커서 좌표 ── */
+    #readout { position: fixed; left: var(--pad); bottom: 8vh; z-index: 3; padding: 6px 14px 6px 0; font-size: 9px; color: var(--mute); letter-spacing: 0.18em; line-height: 1.8; }
+    #readout b { font-weight: normal; color: var(--ink); }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="globe" aria-label="남아메리카 작전 지도"></canvas>
+  <div id="topfade"></div>
+  <div id="labels"></div>
+
+  <header class="top">
+    <a class="brand" href="app.html" aria-label="Apocalipsis">Apocalipsis</a>
+    <div class="user">
+      <span><span class="label">ID —</span> <span class="id" id="user-id">GUEST</span></span>
+      <button type="button" id="logout">로그아웃</button>
+    </div>
+  </header>
+
+  <nav aria-label="주요 메뉴">
+    <a href="app.html#main"><span class="no">01</span>메인</a>
+    <a href="ops.html" aria-current="page"><span class="no">02</span>작전</a>
+    <a href="app.html#life"><span class="no">03</span>생활</a>
+    <a href="app.html#shop"><span class="no">04</span>상점</a>
+    <a href="character.html"><span class="no">05</span>캐릭터</a>
+  </nav>
+
+  <aside id="theatre">
+    <div class="eyebrow">THEATRE — SOUTH AMERICA</div>
+    <h2>작전 지역</h2>
+    <ol id="region-list"></ol>
+  </aside>
+
+  <div id="readout"><span id="status">LOADING TERRAIN DATA</span><br />CURSOR <b id="cursor">—</b></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+    import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+    import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+
+    // ───────── 공통: 아이디 / 로그아웃 ─────────
+    const uid = sessionStorage.getItem('apocalipsis:user');
+    if (uid) document.getElementById('user-id').textContent = uid;
+    document.getElementById('logout').addEventListener('click', () => {
+      sessionStorage.removeItem('apocalipsis:user');
+      document.body.classList.remove('ready');
+      setTimeout(() => { location.href = 'index.html'; }, 400);
+    });
+
+    // ───────── 설정 ─────────
+    const INK = 0x111111, RED = 0xDE4421;
+    const MAP = 0xc4c4c4; // 지도 선(해안선·국경) 색: 밝은 회색
+    const LAND = 0xededed; // 땅 색 (바다는 바탕색 그대로)
+    const FADE_START = 0.15; // 지평선 쪽 흐려짐 시작 (0 = 보는 지점부터, 1 = 지평선에서 바로)
+    const D = Math.PI / 180;
+    const VIEW_SHIFT = 0.07;               // 구를 화면 오른쪽으로 살짝 (왼쪽 목록 자리)
+    const VIEW_DROP = 0.05;                // 구를 화면 아래로 살짝 (위쪽 메뉴 자리)
+    const OVERVIEW = { lon: -61, lat: -19, tilt: 15, alt: 2.3 };  // 전체 보기 카메라
+    const FLY_MS = 1500;                   // 지역 이동 시간
+
+    // 선택 가능한 지역: 경계는 추상화한 대략의 모양 (경도, 위도)
+    const REGIONS = [
+      { id: 'pampas', kr: '팜파스', en: 'PAMPAS', type: 'GRASSLAND', anchor: [-61, -34.6], zoom: 0.5,
+        poly: [[-64.6,-30.8],[-61,-29.6],[-58.2,-30.4],[-55.6,-31.6],[-54.2,-33.8],[-56.6,-35.2],[-57.4,-37.2],[-58.4,-38.8],[-62,-39.4],[-64.6,-38.6],[-65.6,-36],[-65.6,-33]] },
+      { id: 'highlands', kr: '브라질 고원', en: 'BRAZILIAN HIGHLANDS', type: 'PLATEAU', anchor: [-46, -15], zoom: 0.6,
+        poly: [[-50.5,-7.5],[-46,-5.6],[-41.5,-5.8],[-38,-7.6],[-36.6,-10],[-38.6,-13.5],[-39.4,-17.5],[-40.6,-21],[-43.5,-23.2],[-47.6,-25.2],[-51,-24],[-53.6,-20.5],[-55,-16.5],[-54.6,-12.5],[-52.8,-9.6]] },
+      { id: 'amazon', kr: '아마존', en: 'AMAZON BASIN', type: 'RAINFOREST', anchor: [-63, -4.6], zoom: 0.62,
+        poly: [[-77.5,-1.5],[-76,1.5],[-72.5,2.6],[-68,3.2],[-64,4.2],[-60,4.6],[-56,3],[-52.5,1.8],[-50,0.2],[-48.6,-1.6],[-51,-3.8],[-54,-6.6],[-57.5,-9.4],[-61.5,-11.6],[-65.5,-12.2],[-69.5,-11.2],[-72.8,-9.4],[-75.2,-6.6],[-76.6,-4]] },
+      { id: 'andes', kr: '안데스 산맥', en: 'ANDES', type: 'MOUNTAIN', anchor: [-69.6, -21.5], zoom: 0.85,
+        spine: [[-71.2,10.2,1.4],[-73.2,7,1.7],[-75.8,3,1.8],[-78.2,-0.8,1.6],[-77.4,-6.5,1.8],[-75,-11.5,2.2],[-71,-15.8,3.0],[-67.8,-20.5,3.2],[-68.4,-25.5,2.2],[-69.8,-30.5,1.7],[-70.6,-35,1.5],[-71.2,-38.6,1.3]] },
+      { id: 'patagonia', kr: '파타고니아', en: 'PATAGONIA', type: 'ICEFIELD', anchor: [-69.2, -46], zoom: 0.65,
+        poly: [[-72.6,-39.6],[-68.5,-39.2],[-64,-39.6],[-62.6,-41],[-64.6,-42.6],[-66.4,-45.2],[-67.8,-47.6],[-68.6,-50.4],[-68.4,-52.6],[-69.8,-54.2],[-72.6,-54.6],[-74.8,-52.4],[-75.6,-48.6],[-74.6,-44.6],[-73.6,-41.6]] },
+      { id: 'caribbean', kr: '카리브', en: 'CARIBBEAN', type: 'MARITIME', sea: true, anchor: [-74, 15.6], zoom: 0.62,
+        poly: [[-87.5,21.5],[-84.5,22.8],[-80,23.6],[-75,21.8],[-70,20.6],[-65,19.2],[-61.5,17.5],[-60.6,14],[-61.2,11.2],[-64,10.6],[-68.5,11.6],[-72,12.2],[-75.5,10.8],[-77.6,8.8],[-81.2,8.9],[-83.4,10.8],[-83.6,14.6],[-86,16.2],[-88.2,17.2]] },
+    ];
+
+    // ───────── 좌표 도우미 ─────────
+    const v3 = (lon, lat, r = 1) => {
+      const la = lat * D, lo = lon * D;
+      return new THREE.Vector3(r * Math.cos(la) * Math.cos(lo), r * Math.sin(la), -r * Math.cos(la) * Math.sin(lo));
+    };
+    const toLL = (p) => { const n = p.clone().normalize(); return [Math.atan2(-n.z, n.x) / D, Math.asin(n.y) / D]; };
+    const fmtLL = ([lon, lat]) => `${Math.abs(lat).toFixed(1)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(lon).toFixed(1)}°${lon < 0 ? 'W' : 'E'}`;
+
+    function inRing(x, y, ring) {
+      let c = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    }
+    function chaikin(pts, it = 2) { // 닫힌 도형 모서리 둥글게
+      for (let k = 0; k < it; k++) {
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i], q = pts[(i + 1) % pts.length];
+          out.push([p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]);
+        }
+        pts = out;
+      }
+      return pts;
+    }
+    function bandFromSpine(spine) { // 산맥: 등줄기 + 폭 → 띠 모양
+      const L = [], R = [];
+      spine.forEach(([lon, lat, w], i) => {
+        const a = spine[Math.max(0, i - 1)], b = spine[Math.min(spine.length - 1, i + 1)];
+        const c = Math.cos(lat * D);
+        let dx = (b[0] - a[0]) * c, dy = b[1] - a[1]; const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+        L.push([lon + (-dy * w) / c, lat + dx * w]); R.push([lon - (-dy * w) / c, lat - dx * w]);
+      });
+      return L.concat(R.reverse());
+    }
+
+    // 선(경위도 목록) → 구 위 선분 배열 (1° 단위로 쪼개 구면을 따라가게)
+    function pushPath(arr, pts, r, closed = false, step = 0.8) {
+      const n = pts.length, m = closed ? n : n - 1;
+      for (let i = 0; i < m; i++) {
+        const a = pts[i], b = pts[(i + 1) % n];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+        let prev = v3(a[0], a[1], r);
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps, p = v3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, r);
+          arr.push(prev.x, prev.y, prev.z, p.x, p.y, p.z); prev = p;
+        }
+      }
+    }
+    // 구 위의 원 (중심 경위도, 각반경°)
+    function circlePts(lon, lat, rad, r, n = 160, a0 = 0, a1 = Math.PI * 2) {
+      const c = v3(lon, lat).normalize();
+      const u = new THREE.Vector3(0, 1, 0).cross(c).normalize(), w = c.clone().cross(u);
+      const out = [];
+      for (let i = 0; i <= n; i++) {
+        const t = a0 + (a1 - a0) * i / n;
+        out.push(c.clone().multiplyScalar(Math.cos(rad * D)).add(u.clone().multiplyScalar(Math.cos(t) * Math.sin(rad * D))).add(w.clone().multiplyScalar(Math.sin(t) * Math.sin(rad * D))).multiplyScalar(r));
+      }
+      return out;
+    }
+    const strip = (vs) => { const a = []; for (let i = 0; i < vs.length - 1; i++) a.push(vs[i].x, vs[i].y, vs[i].z, vs[i + 1].x, vs[i + 1].y, vs[i + 1].z); return a; };
+
+    // ───────── 렌더러 ─────────
+    const canvas = document.getElementById('globe');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xe2e2e2, 1, 2); // 지평선 쪽 선을 바탕색으로 흐리게 (거리는 매 프레임 맞춤)
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 20);
+    const size = new THREE.Vector2(1, 1);
+    const mats = [];
+    function lmat(o = {}) {
+      const m = new LineMaterial({ color: INK, linewidth: 1, transparent: true, depthWrite: false, fog: true, ...o });
+      m.resolution.copy(size); mats.push(m); return m;
+    }
+    function segs(arr, mat) {
+      const g = new LineSegmentsGeometry(); g.setPositions(arr);
+      const o = new LineSegments2(g, mat);
+      if (mat.dashed) o.computeLineDistances();
+      o.userData.total = g.attributes.instanceStart.count;
+      return o;
+    }
+    const reveal = (o, k) => { o.geometry.instanceCount = Math.round(o.userData.total * Math.min(1, Math.max(0, k))); };
+
+    // 구: 바다는 바탕색과 같아 안 보이고, 땅만 다른 색으로 칠함 (뒤쪽 반구의 선도 가림)
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 120), new THREE.ShaderMaterial({
+      uniforms: {
+        sea: { value: new THREE.Color(0xe2e2e2) }, ground: { value: new THREE.Color(LAND) },
+        land: { value: null }, amt: { value: 0 }, fogNear: { value: 1 }, fogFar: { value: 2 }, box: { value: new THREE.Vector4(-118, -62, -18, 34) },
+      },
+      vertexShader: `varying vec3 vP; varying float vD; varying float vF; void main(){ vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = -mv.z; vF = dot(normalize(normalMatrix * normal), normalize(-mv.xyz)); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 sea; uniform vec3 ground; uniform sampler2D land; uniform float amt; uniform vec4 box; uniform float fogNear; uniform float fogFar; varying vec3 vP; varying float vD; varying float vF;
+        void main(){
+          vec3 n = normalize(vP);
+          float lon = degrees(atan(-n.z, n.x)), lat = degrees(asin(n.y));
+          vec2 uv = vec2((lon - box.x) / (box.z - box.x), (lat - box.y) / (box.w - box.y));
+          float m = 0.;
+          if (amt > 0. && uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) m = texture2D(land, uv).r * amt;
+          m *= (1. - smoothstep(fogNear, fogFar, vD)) * smoothstep(0.0, 0.6, vF); // 지평선·구 가장자리 쪽은 바탕색으로 흐려짐
+          gl_FragColor = vec4(mix(sea, ground, m), 1.);
+          #include <colorspace_fragment>
+        }`,
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+    }));
+    scene.add(sphere);
+
+
+    // ───────── 지역 ─────────
+    // 지역 표시는 모두 땅에 붙은 그림판(구 표면을 따라 휘어진 면)에 캔버스로 그림
+    //  · 전체 보기: 지역마다 작은 조준 표식 + 넓게 벌린 이름
+    //  · 지역 선택: 그 지역만 큰 조준 원·검은 라벨·큰 숫자·데이터 줄이 '불러오듯' 차례로 그려짐
+    const RED_CSS = '#DE4421', INK_CSS = '#111', MUTE_CSS = '#666';
+    const NAME_S = 0.0003;   // 전체 보기 이름판: 캔버스 1px = 구 위 길이
+    const HUD_S = 0.00019;   // 선택 화면 그림판 (지역 확대 정도에 맞춰 곱함)
+    const KR_FONT = "'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+    const EN_FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif";
+    const MONO = 'ui-monospace, Menlo, monospace';
+
+    // 캔버스를 구 표면에 붙인 면으로: (ox, oy) 픽셀이 지점(경위도) 위에 오도록
+    function decal(cv, anchor, ox, oy, S, r) {
+      const n = v3(...anchor).normalize(), east = new THREE.Vector3(0, 1, 0).cross(n).normalize(), north = n.clone().cross(east);
+      const SX = 48, SY = Math.max(8, Math.round(48 * cv.height / cv.width)), pos = [], uv = [], idx = [];
+      for (let j = 0; j <= SY; j++) for (let i = 0; i <= SX; i++) {
+        const u = i / SX, v = j / SY;
+        const q = n.clone().addScaledVector(east, (u * cv.width - ox) * S).addScaledVector(north, (oy - v * cv.height) * S).normalize().multiplyScalar(r);
+        pos.push(q.x, q.y, q.z); uv.push(u, 1 - v);
+      }
+      for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) { const a = j * (SX + 1) + i, b = a + 1, c = a + SX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      m.userData.tex = tex;
+      return m;
+    }
+    const pad2 = (i) => String(i + 1).padStart(2, '0');
+    const latStr = (lat) => `${Math.abs(lat).toFixed(1)}°${lat < 0 ? 'S' : 'N'}`, lonStr = (lon) => `${Math.abs(lon).toFixed(1)}°${lon < 0 ? 'W' : 'E'}`;
+
+    // 전체 보기용 이름판
+    function nameCanvas(R, i) {
+      const c = document.createElement('canvas'), x = c.getContext('2d');
+      const KR = `700 96px ${KR_FONT}`, SUB = `500 28px ${MONO}`, sub = `SECTOR ${pad2(i)} — ${R.en}`;
+      x.font = KR; x.letterSpacing = '26px'; const w1 = x.measureText(R.kr).width;
+      x.font = SUB; x.letterSpacing = '10px'; const w2 = x.measureText(sub).width;
+      c.width = Math.ceil(160 + Math.max(w1, w2) + 30); c.height = 240;
+      x.lineWidth = 2; x.strokeStyle = INK_CSS; x.beginPath(); x.arc(70, 120, 50, -1.2, 4.4); x.stroke();
+      x.lineWidth = 3; x.strokeRect(70 - 17, 120 - 17, 34, 34);
+      x.fillStyle = RED_CSS; x.beginPath(); x.arc(70, 120, 9, 0, Math.PI * 2); x.fill();
+      x.fillStyle = INK_CSS; x.font = KR; x.letterSpacing = '26px'; x.fillText(R.kr, 150, 132);
+      x.fillStyle = MUTE_CSS; x.font = SUB; x.letterSpacing = '10px'; x.fillText(sub, 154, 192);
+      return c;
+    }
+
+    // 선택 화면: 데이터를 받아 그리는 느낌 (글자는 잠깐 다른 글자로 깜빡이다 자리잡음)
+    const GL_EN = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789#/%', GL_KR = '가나다라마바사아자차카타파하작전구역';
+    const scramble = (str, k, set = GL_EN) => {
+      if (k <= 0) return '';
+      const n = [...str].length, shown = Math.floor(n * k), chars = [...str];
+      let out = chars.slice(0, shown).join('');
+      if (shown < n) out += chars[shown] === ' ' ? ' ' : set[Math.floor(Math.random() * set.length)];
+      return out;
+    };
+    const HUD_W = 2800, HUD_H = 1300, HC = [1100, 720]; // 그림판 크기, 지점(조준 원 중심) 위치
+    // 작전 계획 버튼 자리 (그림판 픽셀) — drawFull에서 정함
+    function drawHUD(F, p) { (F.mode === 'compact' ? drawCompact : drawFull)(F, p); }
+    function drawFull(F, p) {
+      const x = F.ctx, R = F.R, i = R.i, [cx, cy] = HC;
+      const e = (a, d) => ease(clamp01((p - a) / d));
+      x.clearRect(0, 0, HUD_W, HUD_H);
+      if (p < 0) return;
+      x.setLineDash([]); x.lineCap = 'butt'; x.globalAlpha = 1;
+      // 바깥 얇은 원 (돌면서 그려짐) + 점선 원 + 눈금
+      let k = e(0, 800);
+      x.strokeStyle = INK_CSS; x.lineWidth = 3;
+      if (k > 0) { x.beginPath(); x.arc(cx, cy, 420, -1.25, -1.25 + 5.7 * k); x.stroke(); }
+      k = e(150, 900);
+      x.strokeStyle = MUTE_CSS; x.lineWidth = 2; x.setLineDash([16, 12]);
+      if (k > 0) { x.beginPath(); x.arc(cx, cy, 500, 0.7, 0.7 + 4.6 * k); x.stroke(); }
+      x.setLineDash([]);
+      k = e(450, 400); x.globalAlpha = k; x.strokeStyle = INK_CSS;
+      for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2; x.lineWidth = 4; x.beginPath(); x.moveTo(cx + Math.cos(a) * 395, cy + Math.sin(a) * 395); x.lineTo(cx + Math.cos(a) * 450, cy + Math.sin(a) * 450); x.stroke(); }
+      x.globalAlpha = 1;
+      // 안쪽 굵은 호
+      k = e(250, 900); x.lineWidth = 18; x.strokeStyle = INK_CSS;
+      if (k > 0) { x.beginPath(); x.arc(cx, cy, 300, 2.45, 2.45 + 4.2 * k); x.stroke(); }
+      // 가운데 네모 + 십자 눈금
+      k = e(550, 400);
+      if (k > 0) {
+        const h = 52 * k; x.lineWidth = 3; x.strokeStyle = INK_CSS; x.strokeRect(cx - h, cy - h, h * 2, h * 2);
+        x.lineWidth = 2; x.strokeStyle = MUTE_CSS;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.beginPath(); x.moveTo(cx + dx * 85, cy + dy * 85); x.lineTo(cx + dx * (85 + 70 * k), cy + dy * (85 + 70 * k)); x.stroke(); }
+      }
+      // 빨간 점
+      k = e(800, 300); if (k > 0) { x.fillStyle = RED_CSS; x.beginPath(); x.arc(cx, cy, 24 * k, 0, Math.PI * 2); x.fill(); }
+      // 가운데 → 숫자 쪽 가는 인출선
+      k = e(900, 350);
+      if (k > 0) { x.lineWidth = 2; x.strokeStyle = INK_CSS; x.beginPath(); x.moveTo(cx + 55, cy - 55); x.lineTo(cx + 55 + 215 * k, cy - 55 - 215 * k); x.stroke(); }
+
+      // 큰 지역 이름 (넓게 벌린 글자, 살짝 기울임) + 작은 영문
+      x.save(); x.translate(cx - 560, cy - 470); x.rotate(-0.05);
+      x.fillStyle = INK_CSS; x.font = `400 160px 'SlowGothic', ${KR_FONT}`; x.letterSpacing = '56px';
+      x.fillText(scramble(R.kr, e(300, 1000), GL_KR), 0, 0);
+      x.fillStyle = MUTE_CSS; x.font = `500 32px ${MONO}`; x.letterSpacing = '14px';
+      x.fillText(scramble(`SECTOR ${pad2(i)} · ${R.en}`, e(600, 900)), 6, 64);
+      x.restore();
+
+      // 큰 숫자 (구역 번호) + 밑줄
+      const nx = cx + 520, ny = cy + 70;
+      x.fillStyle = INK_CSS; x.font = `200 330px ${EN_FONT}`; x.letterSpacing = '0px';
+      const numK = e(950, 700);
+      const num = numK <= 0 ? '' : numK < 1 ? String(Math.floor(Math.random() * 90 + 10)) : pad2(i);
+      x.fillText(num, nx, ny);
+      const numW = x.measureText('00').width;
+      k = e(1000, 400); x.lineWidth = 8; x.strokeStyle = INK_CSS;
+      if (k > 0) { x.beginPath(); x.moveTo(nx, ny + 50); x.lineTo(nx + 150 * k, ny + 50); x.stroke(); }
+      k = e(1150, 600); x.lineWidth = 2;
+      if (k > 0) { x.beginPath(); x.moveTo(nx + 170, ny + 50); x.lineTo(nx + 170 + (numW + 330) * k, ny + 50); x.stroke(); }
+
+      // 숫자 옆 검은 라벨 + 데이터 줄
+      const bx = nx + numW + 40, by = ny - 250;
+      x.font = `700 52px ${EN_FONT}`; x.letterSpacing = '4px';
+      ['OPERATION', 'SECTOR'].forEach((line, j) => {
+        const tw = x.measureText(line).width, kb = e(1100 + j * 140, 350), kt = e(1250 + j * 140, 500);
+        if (kb > 0) { x.fillStyle = INK_CSS; x.fillRect(bx, by + j * 74, (tw + 36) * kb, 66); }
+        x.fillStyle = '#fff'; x.fillText(scramble(line, kt), bx + 18, by + j * 74 + 50);
+      });
+
+      // 작전 계획 버튼: 검은 판 (마우스를 올리면 빨강)
+      F.btn = [bx - 20, ny + 120, 520, 120];
+      { const [qx, qy, qw, qh] = F.btn, kb = e(1700, 450), kt = e(1850, 500);
+        if (kb > 0) {
+          x.fillStyle = F.btnHover ? RED_CSS : INK_CSS; x.fillRect(qx, qy, qw * kb, qh);
+          x.fillStyle = '#fff'; x.font = `700 52px ${KR_FONT}`; x.letterSpacing = '8px';
+          x.fillText(scramble('작전 계획', kt, GL_KR), qx + 36, qy + 80);
+          x.globalAlpha = kt; x.font = `500 26px ${MONO}`; x.letterSpacing = '6px';
+          x.textAlign = 'right'; x.fillText('→', qx + qw - 34, qy + 74); x.textAlign = 'left'; x.globalAlpha = 1;
+        }
+      }
+      x.font = `600 34px ${EN_FONT}`; x.letterSpacing = '3px';
+      [['TERRAIN', R.type], ['LAT', latStr(R.anchor[1])], ['LON', lonStr(R.anchor[0])]].forEach(([a, b], j) => {
+        const kt = e(1450 + j * 140, 500), y = by + 200 + j * 50;
+        x.fillStyle = INK_CSS; x.textAlign = 'left'; x.fillText(scramble(a, kt), bx, y);
+        x.textAlign = 'right'; x.fillText(scramble(b, kt), bx + 460, y);
+        x.textAlign = 'left';
+      });
+
+      // 왼쪽 아래: 수신 상태 + 영문 이름 검은 라벨 + 좌표
+      const lx = cx - 900, ly = cy + 160;
+      x.font = `500 28px ${MONO}`; x.letterSpacing = '8px';
+      const recv = e(0, 1900);
+      if (recv < 1) { x.fillStyle = MUTE_CSS; x.fillText(`SECTOR DATA — RECEIVING ${String(Math.floor(recv * 100)).padStart(2, '0')}%`, lx, ly - 26); }
+      else { x.fillStyle = RED_CSS; x.fillRect(lx, ly - 48, 20, 20); x.fillStyle = MUTE_CSS; x.fillText('SECTOR DATA — SYNCED', lx + 34, ly - 26); }
+      x.font = `700 76px ${EN_FONT}`; x.letterSpacing = '6px';
+      const words = R.en.split(' ');
+      let maxW = 0;
+      words.forEach((wd, j) => {
+        const tw = x.measureText(wd).width; maxW = Math.max(maxW, tw);
+        const kb = e(1000 + j * 160, 350), kt = e(1150 + j * 160, 450);
+        if (kb > 0) { x.fillStyle = INK_CSS; x.fillRect(lx, ly + j * 98, (tw + 44) * kb, 90); }
+        x.fillStyle = '#fff'; x.fillText(scramble(wd, kt), lx + 22, ly + j * 98 + 68);
+      });
+      k = e(1400, 400);
+      x.globalAlpha = k; x.lineWidth = 3; x.strokeStyle = INK_CSS;
+      x.beginPath(); x.moveTo(lx + maxW + 80, ly); x.lineTo(lx + maxW + 80, ly + 90); x.stroke();
+      x.fillStyle = MUTE_CSS; x.font = `500 28px ${MONO}`; x.letterSpacing = '8px';
+      x.fillText(scramble(`${latStr(R.anchor[1])} ${lonStr(R.anchor[0])}`, e(1500, 600)), lx, ly + words.length * 98 + 40);
+      x.globalAlpha = 1;
+    }
+
+    // 작전 계획 모드의 간결한 표시: 작은 조준 표식 + 검은 이름표 한 줄 + 좌표
+    function drawCompact(F, p) {
+      const x = F.ctx, R = F.R, i = R.i, [cx, cy] = HC;
+      const e = (a, d) => ease(clamp01((p - a) / d));
+      x.clearRect(0, 0, HUD_W, HUD_H); F.btn = null;
+      if (p < 0) return;
+      x.setLineDash([]); x.globalAlpha = 1; x.textAlign = 'left';
+      let k = e(0, 500); x.strokeStyle = INK_CSS; x.lineWidth = 3;
+      if (k > 0) { x.beginPath(); x.arc(cx, cy, 130, -1.2, -1.2 + 5.6 * k); x.stroke(); }
+      k = e(200, 300);
+      if (k > 0) {
+        x.lineWidth = 3; x.strokeRect(cx - 34 * k, cy - 34 * k, 68 * k, 68 * k);
+        x.lineWidth = 2; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.beginPath(); x.moveTo(cx + dx * 112, cy + dy * 112); x.lineTo(cx + dx * 152, cy + dy * 152); x.stroke(); }
+      }
+      k = e(350, 250); if (k > 0) { x.fillStyle = RED_CSS; x.beginPath(); x.arc(cx, cy, 17 * k, 0, Math.PI * 2); x.fill(); }
+      // 인출선 → 이름표
+      k = e(400, 300);
+      if (k > 0) { x.lineWidth = 2; x.strokeStyle = INK_CSS; x.beginPath(); x.moveTo(cx + 95, cy - 95); x.lineTo(cx + 95 + 90 * k, cy - 185 * k); x.lineTo(cx + 185 + 60 * k, cy - 185); x.stroke(); }
+      const lx = cx + 260, ly = cy - 240;
+      x.font = `400 72px 'SlowGothic', ${KR_FONT}`; x.letterSpacing = '12px';
+      const tw = x.measureText(R.kr).width, kb = e(550, 300), kt = e(650, 450);
+      if (kb > 0) {
+        x.fillStyle = INK_CSS; x.fillRect(lx, ly, (tw + 150) * kb, 100);
+        x.fillStyle = RED_CSS; x.fillRect(lx, ly, 14, 100 * kb);
+        x.fillStyle = '#fff'; x.font = `500 30px ${MONO}`; x.letterSpacing = '4px'; x.fillText(scramble(pad2(i), kt), lx + 38, ly + 62);
+        x.font = `400 72px 'SlowGothic', ${KR_FONT}`; x.letterSpacing = '12px'; x.fillText(scramble(R.kr, kt, GL_KR), lx + 110, ly + 76);
+      }
+      x.fillStyle = MUTE_CSS; x.font = `500 28px ${MONO}`; x.letterSpacing = '8px';
+      x.fillText(scramble(`${R.en} · ${latStr(R.anchor[1])} ${lonStr(R.anchor[0])}`, e(750, 600)), lx, ly + 146);
+    }
+
+    REGIONS.forEach((R, i) => {
+      R.i = i;
+      R.shape = chaikin(R.spine ? bandFromSpine(R.spine) : R.poly, 2);
+      R.normal = v3(...R.anchor).normalize();
+      R.h = 0; R.s = 0; R.nv = 1;
+      // 전체 보기 이름판: 작은 표식 중심이 지점 위에
+      R.name = decal(nameCanvas(R, i), R.anchor, 70, 120, NAME_S, 1.0011);
+      R.name.userData.region = i;
+      scene.add(R.name);
+      // 선택 화면 그림판 (처음 선택할 때 만듦)
+      R.hud = null;
+    });
+    function hudOf(R) {
+      if (R.hud) return R.hud;
+      const cv = document.createElement('canvas'); cv.width = HUD_W; cv.height = HUD_H;
+      const S = HUD_S * R.zoom / 0.62;
+      const mesh = decal(cv, R.anchor, HC[0], HC[1], S, 1.0009);
+      scene.add(mesh);
+      R.hud = { R, ctx: cv.getContext('2d'), mesh, tex: mesh.userData.tex, S, t0: 0, done: true, vis: 0 };
+      return R.hud;
+    }
+
+
+    // ───────── 지형 데이터 (해안선·국경·점묘) ─────────
+    const BOX = [-118, -62, -18, 34]; // 그릴 범위: 경도 최소, 위도 최소, 경도 최대, 위도 최대
+    const inBox = ([lon, lat]) => lon >= BOX[0] && lon <= BOX[2] && lat >= BOX[1] && lat <= BOX[3];
+    let coastObj = null, borderObj = null, landT0 = null;
+    const statusEl = document.getElementById('status');
+    (async () => {
+      try {
+        const topojson = await import('https://cdn.jsdelivr.net/npm/topojson-client@3/+esm');
+        const world = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json').then((r) => r.json());
+        const lines = (mls, r) => {
+          const a = [];
+          for (const line of mls.coordinates) {
+            let run = [];
+            for (const p of line) { if (inBox(p)) run.push(p); else { if (run.length > 1) pushPath(a, run, r, false, 1); run = []; } }
+            if (run.length > 1) pushPath(a, run, r, false, 1);
+          }
+          return a;
+        };
+        coastObj = segs(lines(topojson.mesh(world, world.objects.land), 1.0003), lmat({ color: MAP, linewidth: 1.1 }));
+        borderObj = segs(lines(topojson.mesh(world, world.objects.countries, (a, b) => a !== b), 1.0003), lmat({ color: MAP, opacity: 0 }));
+        reveal(coastObj, 0); reveal(borderObj, 0);
+        scene.add(coastObj, borderObj);
+
+        // 땅 채우기: 지도 범위만 큰 그림(경위도 격자)에 칠해서 구에 입힘
+        const TW = 4096, TH = 4096, cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff';
+        const shapes = [];
+        const tx = (lon) => (lon - BOX[0]) / (BOX[2] - BOX[0]) * TW, ty = (lat) => (BOX[3] - lat) / (BOX[3] - BOX[1]) * TH;
+        for (const f of topojson.feature(world, world.objects.land).features) {
+          const g = f.geometry, list = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+          for (const rings of list) {
+            const xs = rings[0].map((q) => q[0]), ys = rings[0].map((q) => q[1]);
+            if (Math.max(...xs) < BOX[0] || Math.min(...xs) > BOX[2] || Math.max(...ys) < BOX[1] || Math.min(...ys) > BOX[3]) continue;
+            if (Math.max(...xs) - Math.min(...xs) > 180) continue; // 날짜변경선을 넘는 큰 땅(범위 밖)은 건너뜀
+            const path = new Path2D();
+            for (const ring of rings) ring.forEach(([lon, lat], k) => (k ? path.lineTo(tx(lon), ty(lat)) : path.moveTo(tx(lon), ty(lat))));
+            cx.fill(path, 'evenodd'); shapes.push(path);
+          }
+        }
+        // 칠한 면을 해안선 안쪽으로 살짝 줄임: 경계를 바다색으로 덧그려서 색이 선 밖으로 번지지 않게
+        cx.strokeStyle = '#000'; cx.lineWidth = 5; cx.lineJoin = 'round';
+        for (const path of shapes) cx.stroke(path);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        sphere.material.uniforms.land.value = tex;
+
+        statusEl.textContent = 'TERRAIN — SA-50M';
+      } catch (e) {
+        console.warn('지형 데이터를 불러오지 못함', e);
+        statusEl.textContent = 'TERRAIN — OFFLINE';
+      }
+      landT0 = performance.now();
+    })();
+
+    // ───────── 라벨·목록 DOM ─────────
+    // 지역 성격을 나타내는 작은 입체 선 아이콘 (18×18)
+    const svg = (d) => `<svg viewBox="0 0 18 18" aria-hidden="true">${d}</svg>`;
+    const ICONS = {
+      // 해역: 납작한 판 위의 물결
+      caribbean: svg('<path d="M2 11.5 9 15l7-3.5L9 8z"/><path d="M4 7.2c1-.8 2-.8 3 0s2 .8 3 0 2-.8 3 0"/><path d="M5.5 4.2c1-.8 2-.8 3 0s2 .8 3 0"/>'),
+      // 산악: 두 봉우리
+      andes: svg('<path d="M1.5 15 7 4l3.2 6.4"/><path d="M7.5 15l4.5-8 4.5 8z"/><path d="M5.2 7.6 7 9l1.6-1.4"/>'),
+      // 열대우림: 둥근 나무 두 그루
+      amazon: svg('<circle cx="6.5" cy="7" r="3.6"/><path d="M6.5 10.6V15.5"/><circle cx="12.3" cy="9" r="2.8"/><path d="M12.3 11.8v3.7"/><path d="M2 15.5h14"/>'),
+      // 고원: 윗면이 평평한 입체 판
+      highlands: svg('<path d="M9 3 16 6.5 9 10 2 6.5z"/><path d="M2 6.5v5L9 15l7-3.5v-5"/><path d="M9 10v5"/>'),
+      // 평원: 바닥면 위 풀잎
+      pampas: svg('<path d="M2 12.5 9 16l7-3.5L9 9z"/><path d="M6 11.5c0-2.5-.8-4.5-2-6"/><path d="M9 12c0-3 .4-5.5 1.6-8"/><path d="M12 11.5c0-2 .6-3.6 1.8-5"/>'),
+      // 고원·빙원: 육각 얼음 결정
+      patagonia: svg('<path d="M9 2v14M2.9 5.5l12.2 7M2.9 12.5l12.2-7"/><path d="M7.4 3.4 9 4.8l1.6-1.4M7.4 14.6 9 13.2l1.6 1.4"/>'),
+    };
+    const labelsEl = document.getElementById('labels'), listEl = document.getElementById('region-list');
+    // 항목 사이 틈에서는 막대가 그대로 있고, 목록 밖으로 나갔을 때만 선택된 지역으로 돌아감
+    listEl.addEventListener('pointerleave', () => { hoverUI = -1; });
+    const barEl = document.createElement('div'); barEl.className = 'bar'; listEl.appendChild(barEl);
+    let barAt = -2;
+    function moveBar(i) { // i: 막대를 둘 항목 (-1이면 숨김)
+      if (i === barAt) return; barAt = i;
+      REGIONS.forEach((R, k) => R.item.classList.toggle('on', k === i));
+      if (i < 0) { barEl.style.opacity = 0; return; }
+      barEl.style.transform = `translateY(${REGIONS[i].item.parentNode.offsetTop}px)`; barEl.style.opacity = 1;
+    }
+    REGIONS.forEach((R, i) => {
+      /* 지도 위 이름은 땅에 붙은 글자판으로 그림 */
+      const li = document.createElement('li');
+      li.innerHTML = `<button type="button" aria-pressed="false">${ICONS[R.id]}<span>${R.kr}</span></button>`;
+      listEl.appendChild(li); R.item = li.firstChild;
+      for (const el of [R.item]) {
+        el.addEventListener('click', (e) => { e.stopPropagation(); if (selected !== i) select(i); });
+        el.addEventListener('pointerenter', () => { hoverUI = i; });
+      }
+    });
+
+    // ───────── 카메라 ─────────
+    const cam = { ...OVERVIEW };
+    let tween = null;
+    const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+    function flyTo(to) { tween = { from: { ...cam }, to, t0: performance.now() }; }
+    const par = { x: 0, y: 0, tx: 0, ty: 0 };
+    function placeCamera() {
+      const lon = cam.lon + par.x, lat = cam.lat + par.y;
+      camera.position.copy(v3(lon, lat - cam.tilt, 1 + cam.alt));
+      camera.up.set(0, 1, 0);
+      camera.lookAt(v3(lon, lat, 1));
+    }
+
+    // ───────── 선택·호버 ─────────
+    let selected = -1, hoverUI = -1, hoverMap = -1;
+    // ── 작전 계획 모드: 메뉴 숨김, 지도 왼쪽으로, 지역 표시를 간결하게 ──
+    let plan = false, btnHover = false;
+    const SHIFT_PLAN = -0.3;        // 계획 모드: 지역이 화면 왼쪽 절반의 가운데에 오도록 (오른쪽 절반은 내용 자리)
+    let viewShift = VIEW_SHIFT, viewShiftTo = VIEW_SHIFT;
+    function setPlan(on) {
+      if (plan === on) return;
+      plan = on; document.body.classList.toggle('plan', on);
+      viewShiftTo = on ? SHIFT_PLAN : VIEW_SHIFT;
+      hoverUI = -1; setBtnHover(false);
+      if (selected >= 0) { // 지금 지역 표시를 새 모양으로 다시 그림
+        const F = REGIONS[selected].hud; F.mode = on ? 'compact' : 'full';
+        F.t0 = performance.now() + 250; F.done = false; drawHUD(F, -1); F.tex.needsUpdate = true;
+      }
+    }
+    function setBtnHover(v) {
+      if (btnHover === v) return; btnHover = v;
+      const F = selected >= 0 && REGIONS[selected].hud;
+      if (F) { F.btnHover = v; if (F.done) { drawHUD(F, 1e5); F.tex.needsUpdate = true; } }
+    }
+    function select(i) {
+      selected = i;
+      REGIONS.forEach((R, k) => { R.item.setAttribute('aria-pressed', k === i); });
+      if (i < 0) {
+        flyTo({ ...OVERVIEW });
+        history.replaceState(null, '', location.pathname);
+        return;
+      }
+      const R = REGIONS[i];
+      flyTo({ lon: R.anchor[0], lat: R.anchor[1], tilt: 15, alt: R.zoom });
+      const F = hudOf(R);
+      F.mode = plan ? 'compact' : 'full'; F.btnHover = false;
+      F.t0 = performance.now() + 550; F.done = false; // 카메라가 도착할 즈음부터 그려짐
+      drawHUD(F, -1); F.tex.needsUpdate = true;
+      history.replaceState(null, '', '#' + R.id);
+    }
+    addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (plan) setPlan(false); else if (selected >= 0) select(-1); }); // Esc: 계획 모드 → 원래 화면 → 전체 지도
+
+    // 구 위 커서 → 경위도 / 지역 찾기
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    const cursorEl = document.getElementById('cursor');
+    function pick(e) {
+      ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const th = ray.intersectObjects(REGIONS.map((R) => R.name).filter((m) => m.material.opacity > 0.3))[0];
+      if (th) return { ll: toLL(th.point), i: th.object.userData.region };
+      const hit = ray.intersectObject(sphere)[0];
+      if (!hit) return { ll: null, i: -1 };
+      const ll = toLL(hit.point);
+      const andes = REGIONS.findIndex((R) => R.id === 'andes');
+      const order = [andes, ...REGIONS.keys()].filter((k, n, a) => a.indexOf(k) === n); // 좁은 안데스를 먼저 검사
+      for (const k of order) if (inRing(ll[0], ll[1], REGIONS[k].shape)) return { ll, i: k };
+      return { ll, i: -1 };
+    }
+    // 마우스가 땅 위 '작전 계획' 버튼 위에 있는지 (그림판 좌표로 바꿔 확인)
+    function onButton() {
+      if (plan || selected < 0) return false;
+      const F = REGIONS[selected].hud;
+      if (!F || !F.done || !F.btn || F.vis < 0.9) return false;
+      const h = ray.intersectObject(F.mesh)[0];
+      if (!h || !h.uv) return false;
+      const px = h.uv.x * HUD_W, py = (1 - h.uv.y) * HUD_H, [bx, by, bw, bh] = F.btn;
+      return px >= bx && px <= bx + bw && py >= by && py <= by + bh;
+    }
+    addEventListener('pointermove', (e) => {
+      if (e.target !== canvas) { hoverMap = -1; setBtnHover(false); cursorEl.textContent = '—'; return; }
+      const { ll, i } = pick(e);
+      hoverMap = i; cursorEl.textContent = ll ? fmtLL(ll) : '—';
+      setBtnHover(onButton());
+      canvas.style.cursor = (i >= 0 && !plan) || btnHover ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('click', (e) => { const { i } = pick(e); if (onButton()) { setPlan(true); return; } if (plan) return; /* 작전 계획 중에는 다른 지역으로 이동하지 않음 */ if (i >= 0 && i !== selected) select(i); }); // 빈 곳을 눌러도 그대로
+
+    // ───────── 크기 ─────────
+    let navBottom = 0;
+    function resize() {
+      navBottom = document.querySelector('nav').getBoundingClientRect().bottom;
+      const w = innerWidth, h = innerHeight;
+      renderer.setSize(w, h, false); size.set(w, h);
+      for (const m of mats) m.resolution.set(w, h);
+      camera.aspect = w / h;
+      camera.setViewOffset(w, h, -w * viewShift, -h * VIEW_DROP, w, h);
+      camera.updateProjectionMatrix();
+    }
+    addEventListener('resize', resize); resize();
+
+    // ───────── 매 프레임 ─────────
+    const t0 = performance.now();
+    const clamp01 = (x) => Math.min(1, Math.max(0, x));
+    const span = (t, a, d) => ease(clamp01((t - a) / d)); // 등장 애니메이션 구간
+    const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
+    const INKC = new THREE.Color(INK), REDC = new THREE.Color(RED);
+    let last = t0;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const t = now - t0, k = 1 - Math.pow(0.0015, dt);
+
+      if (tween) {
+        const e = ease(clamp01((now - tween.t0) / FLY_MS));
+        for (const key in cam) cam[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * e;
+        if (e >= 1) tween = null;
+      }
+      par.x += (par.tx - par.x) * k * 0.5; par.y += (par.ty - par.y) * k * 0.5;
+      placeCamera();
+      { // 흐려짐 구간: 보는 지점 거리 → 지평선 거리
+        // 화면 가운데 방향 기준, 지평선(구 가장자리)까지의 깊이를 구해 그 앞에서 흐려지게
+        const rc = camera.position.length(), hz = Math.sqrt(rc * rc - 1);
+        const fwd = camera.getWorldDirection(new THREE.Vector3()), toC = camera.position.clone().negate().normalize();
+        const alpha = Math.asin(1 / rc), beta = fwd.angleTo(toC);
+        const far = hz * Math.cos(Math.max(0, alpha - beta));
+        const dt = camera.position.distanceTo(v3(cam.lon + par.x, cam.lat + par.y, 1));
+        scene.fog.near = dt + (far - dt) * FADE_START; scene.fog.far = far;
+        sphere.material.uniforms.fogNear.value = scene.fog.near; sphere.material.uniforms.fogFar.value = scene.fog.far;
+      }
+
+      // 등장: 경위선 → 스캔 원 → 지역 → 표식·라벨 (해안선은 데이터가 오면 따로)
+      if (landT0 !== null) {
+        const lt = now - landT0;
+        if (coastObj) { reveal(coastObj, span(lt, 0, 2000)); reveal(borderObj, span(lt, 600, 1800)); borderObj.material.opacity = 0.7; }
+        sphere.material.uniforms.amt.value = span(lt, 300, 1600); // 땅 색이 서서히 차오름
+      }
+      const hover = hoverUI >= 0 ? hoverUI : hoverMap;
+      REGIONS.forEach((R, i) => {
+        R.h += ((i === hover ? 1 : 0) - R.h) * k; R.s += ((i === selected ? 1 : 0) - R.s) * k;
+        const intro = span(t, 1500 + i * 140, 600);
+        // 이름판: 전체 보기에서만 (지역을 고르면 모두 숨김)
+        R.nv += ((selected < 0 ? 1 : 0) - R.nv) * k;
+        R.name.material.opacity = intro * R.nv * (0.8 + 0.2 * R.h);
+        R.name.visible = R.name.material.opacity > 0.004;
+        // 선택 화면 그림판
+        const F = R.hud;
+        if (F) {
+          F.vis += ((i === selected ? 1 : 0) - F.vis) * Math.min(1, k * 1.6);
+          F.mesh.material.opacity = F.vis; F.mesh.visible = F.vis > 0.004;
+          if (i === selected && !F.done && now >= F.t0) {
+            const p = now - F.t0; drawHUD(F, p); F.tex.needsUpdate = true;
+            if (p > 2400) F.done = true;
+          }
+        }
+        R.item.classList.toggle('hover', i === hover);
+      });
+      moveBar(hoverUI >= 0 ? hoverUI : selected); // 메뉴 위에 올렸을 때만 따라감
+      if (Math.abs(viewShiftTo - viewShift) > 1e-4) { // 계획 모드 전환 시 지도를 옆으로 부드럽게
+        viewShift += (viewShiftTo - viewShift) * k * 0.9;
+        camera.setViewOffset(innerWidth, innerHeight, -innerWidth * viewShift, -innerHeight * VIEW_DROP, innerWidth, innerHeight);
+        camera.updateProjectionMatrix();
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+
+    // 주소에 지역이 없으면 팜파스를 기본으로 선택
+    let start = REGIONS.findIndex((R) => '#' + R.id === location.hash);
+    if (start < 0) start = REGIONS.findIndex((R) => R.id === 'pampas');
+    setTimeout(() => select(start), 1600);
+    requestAnimationFrame(frame);
+    document.fonts.load("160px 'SlowGothic'", '가'); // 선택 화면 큰 지역 이름 글꼴 미리 받기
+    document.fonts.load("26px 'Healzone'").then(() => document.body.classList.add('ready'));
+  </script>
+</body>
+</html>
